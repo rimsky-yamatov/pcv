@@ -100,6 +100,41 @@ memcmp:
     pop esi
     ret
 
+global memchr
+memchr:
+    push edi
+    mov edi, [esp + 8]
+    mov eax, [esp + 12]
+    mov ecx, [esp + 16]
+    test ecx, ecx
+    jz .none
+    cld
+    repne scasb
+    jne .none
+    lea eax, [edi - 1]
+    pop edi
+    ret
+.none:
+    xor eax, eax
+    pop edi
+    ret
+
+global strchr
+strchr:
+    mov edx, [esp + 4]
+    movzx ecx, byte [esp + 8]
+.l: movzx eax, byte [edx]
+    cmp eax, ecx
+    je .f
+    test eax, eax
+    jz .n
+    inc edx
+    jmp .l
+.f: mov eax, edx
+    ret
+.n: xor eax, eax
+    ret
+
 global strlen
 strlen:
     push edi
