@@ -43,11 +43,4 @@ double kx87_trunc(double x);
 uint32_t kbootinfo(void);
 void kcall_addr(uint32_t addr);
 
-/* V-exported libc back-ends */
-void *k_malloc(uint32_t n);
-void *k_calloc(uint32_t n, uint32_t m);
-void *k_realloc(void *p, uint32_t n);
-void k_free(void *p);
-uint32_t k_fwrite(const void *p, uint32_t size, uint32_t n, void *f);
-void k_exit(int code);
 #endif
