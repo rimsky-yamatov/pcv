@@ -32,6 +32,7 @@ fn C.kx87_pow(x f64, y f64) f64
 fn C.kx87_floor(x f64) f64
 fn C.kx87_trunc(x f64) f64
 
+fn C.kisr_addr(v u32) u32
 fn C.kbootinfo() u32
 fn C.kcall_addr(addr u32)
 
