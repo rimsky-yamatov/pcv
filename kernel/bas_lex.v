@@ -70,10 +70,13 @@ pub fn lex(src string) ![]Token {
 			i = if j < src.len { j + 1 } else { j }
 			continue
 		}
-		if is_digit(c) || (c == `.` && i + 1 < src.len && is_digit(src[i + 1])) || (c == `&`
-			&& i + 1 < src.len && hex_val(upper_ch(src[i + 1])) >= 0 || (c == `&` && i + 1 < src.len
-			&& (upper_ch(src[i + 1]) == `H` || upper_ch(src[i + 1]) == `O`
-			|| upper_ch(src[i + 1]) == `B`))) {
+		mut amp_num := false
+		if c == `&` && i + 1 < src.len {
+			u := upper_ch(src[i + 1])
+			amp_num = u == `H` || u == `O` || u == `B`
+		}
+		dot_num := c == `.` && i + 1 < src.len && is_digit(src[i + 1])
+		if is_digit(c) || dot_num || amp_num {
 			v, n := parse_num(src[i..])
 			if n == 0 {
 				return error('Syntax error')
