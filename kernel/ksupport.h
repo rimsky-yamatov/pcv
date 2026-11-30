@@ -39,6 +39,9 @@ double kx87_pow(double x, double y);
 double kx87_floor(double x);
 double kx87_trunc(double x);
 
+/* isr.asm */
+uint32_t kisr_addr(uint32_t vector);
+
 /* entry.asm: misc */
 uint32_t kbootinfo(void);
 void kcall_addr(uint32_t addr);
