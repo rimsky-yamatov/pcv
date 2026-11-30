@@ -21,7 +21,22 @@ fn main() {
 		a << i * i
 	}
 	println('sum check ${a[999]} used=${heap_used()}')
+	idt_init()
+	pic_init()
+	timer_init()
+	sti()
+	serial_puts('interrupts on\n')
+	mut last := u32(0)
 	for {
 		hlt()
+		if ticks() / 100 != last {
+			last = ticks() / 100
+			serial_puts('tick ${ticks()}\n')
+			if last >= 3 {
+				// deliberate test: trigger #DE
+				z := int(last) - 3
+				serial_puts('div ${10 / z}\n')
+			}
+		}
 	}
 }
