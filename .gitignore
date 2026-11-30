@@ -1,0 +1,7 @@
+build/
+*.img
+*.zip
+*.o
+*.elf
+*.bin
+!tests/*.bin
