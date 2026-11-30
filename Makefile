@@ -12,7 +12,7 @@ LIBGCC   := $(shell $(CC) -m32 -print-libgcc-file-name)
 CFLAGS   := -m32 -march=i686 -mno-sse -mno-mmx -mfpmath=387 -ffreestanding \
             -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
             -fno-asynchronous-unwind-tables -fno-tree-loop-distribute-patterns \
-            -O2 -w -nostdlib -include kernel/ksupport.h
+            -O2 -w -nostdlib -D_Thread_local= -Dthread_local= -include kernel/ksupport.h
 VFLAGS   := -arch i386 -gc none -enable-globals -d no_backtrace -d no_segfault_handler -b c
 
 VSRC     := $(wildcard kernel/*.v)
@@ -37,7 +37,7 @@ $(BUILD)/%.o: kernel/%.asm boot/config.inc | $(BUILD)
 $(BUILD)/kernel_v.c: $(VSRC) | $(BUILD)
 	$(V) $(VFLAGS) -o $@ kernel
 
-$(BUILD)/kernel_v.o: $(BUILD)/kernel_v.c kernel/ksupport.h
+$(BUILD)/kernel_v.o: $(BUILD)/kernel_v.c kernel/ksupport.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/kernel.elf: $(ASMOBJ) $(BUILD)/kernel_v.o kernel/kernel.ld
