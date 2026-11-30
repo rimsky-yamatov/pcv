@@ -143,6 +143,8 @@ fn syscall_dispatch(f &Frame) {
 fn irq_dispatch(irq int) {
 	match irq {
 		0 { timer_irq() }
+		1 { kbd_irq() }
+		12 { mouse_irq() }
 		else {}
 	}
 }
