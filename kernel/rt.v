@@ -26,9 +26,3 @@ fn kconsole_hook(p &u8, n int) {
 		console_write_bytes(p, n)
 	}
 }
-
-pub fn console_write_bytes(p &u8, n int) {
-	// replaced once the text console is implemented
-	_ = p
-	_ = n
-}
