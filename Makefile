@@ -46,8 +46,8 @@ $(BUILD)/kernel.elf: $(ASMOBJ) $(BUILD)/kernel_v.o kernel/kernel.ld
 $(BUILD)/kernel.bin: $(BUILD)/kernel.elf
 	$(OBJCOPY) -O binary $< $@
 
-$(BUILD)/pcv.img: $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin tools/mkimage.sh
-	sh tools/mkimage.sh $@ $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin
+$(BUILD)/pcv.img: $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin tools/mkimage.sh $(shell find rootfs -type f)
+	sh tools/mkimage.sh $@ $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin rootfs
 
 run: $(BUILD)/pcv.img
 	$(QEMU) -drive file=$<,format=raw -serial stdio -m 128
