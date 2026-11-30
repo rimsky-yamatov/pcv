@@ -44,7 +44,7 @@ fn wr32(mut b []u8, off int, v u32) {
 pub fn fat_mount() bool {
 	fs = Fat{}
 	mut mbr := []u8{len: 512}
-	if !disk_read(0, 1, &mbr[0]) {
+	if !disk_read(0, 1, mbr.data) {
 		return false
 	}
 	if mbr[510] != 0x55 || mbr[511] != 0xAA {
@@ -64,7 +64,7 @@ pub fn fat_mount() bool {
 		return false
 	}
 	mut bs := []u8{len: 512}
-	if !disk_read(start, 1, &bs[0]) {
+	if !disk_read(start, 1, bs.data) {
 		return false
 	}
 	if rd16(bs, 11) != 512 {
@@ -97,7 +97,7 @@ pub fn fat_mount() bool {
 	}
 	fs.fat = []u8{len: int(fat_secs * 512)}
 	fs.fat_dirty = []bool{len: int(fat_secs)}
-	if !disk_read(fs.fat_lba, fat_secs, &fs.fat[0]) {
+	if !disk_read(fs.fat_lba, fat_secs, fs.fat.data) {
 		return false
 	}
 	fs.ok = true
@@ -123,7 +123,7 @@ fn fat_flush() bool {
 		}
 		fs.fat_dirty[int(s)] = false
 		for n in 0 .. fs.nfats {
-			if !disk_write(fs.fat_lba + n * fs.fat_secs + s, 1, &fs.fat[int(s) * 512]) {
+			if !disk_write(fs.fat_lba + n * fs.fat_secs + s, 1, unsafe { voidptr(&u8(fs.fat.data) + int(s) * 512) }) {
 				ok = false
 			}
 		}
@@ -141,11 +141,11 @@ fn cluster_bytes() int {
 }
 
 fn read_cluster(c u16, mut buf []u8, off int) bool {
-	return disk_read(cluster_lba(c), fs.spc, &buf[off])
+	return disk_read(cluster_lba(c), fs.spc, unsafe { voidptr(&u8(buf.data) + off) })
 }
 
 fn write_cluster(c u16, buf []u8, off int) bool {
-	return disk_write(cluster_lba(c), fs.spc, &buf[off])
+	return disk_write(cluster_lba(c), fs.spc, unsafe { voidptr(&u8(buf.data) + off) })
 }
 
 // Follow a cluster chain, returning every cluster in order.
