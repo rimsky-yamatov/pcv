@@ -27,6 +27,12 @@ fn main() {
 	sti()
 	println('PC-V')
 	println('heap ${heap_total() / 1024 / 1024} MiB, mouse ${mouse_ok}')
+	mut buf := [512]u8{}
+	if disk_read(0, 1, &buf[0]) {
+		println('MBR sig ${buf[510]:02x}${buf[511]:02x} part1 lba=${u32(buf[454]) | u32(buf[455]) << 8}')
+	} else {
+		println('disk read failed')
+	}
 	for {
 		c := kbd_wait()
 		if c < 256 {
