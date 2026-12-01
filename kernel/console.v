@@ -23,7 +23,7 @@ pub fn new_textbuf(cols int, rows int) &TextBuf {
 		rows: rows
 	}
 	n := cols * rows
-	t.cells = unsafe { &u16(heap_alloc(u32(n * 2))) }
+	t.cells = unsafe { &u16(heap_alloc(u64(n * 2))) }
 	t.clear()
 	return t
 }
@@ -85,7 +85,7 @@ pub fn (mut t TextBuf) show_cursor() {
 pub fn (mut t TextBuf) scroll_up() {
 	cols := t.cols
 	unsafe {
-		C.memmove(voidptr(t.cells), voidptr(&t.cells[cols]), u32((t.rows - 1) * cols * 2))
+		C.memmove(voidptr(t.cells), voidptr(&t.cells[cols]), u64((t.rows - 1) * cols * 2))
 		a := t.attr() | 0x20
 		for x in 0 .. cols {
 			t.cells[(t.rows - 1) * cols + x] = a

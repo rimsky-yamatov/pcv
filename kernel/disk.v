@@ -57,7 +57,7 @@ pub fn disk_read(lba u32, count u32, dst voidptr) bool {
 			return false
 		}
 		unsafe {
-			C.memcpy(voidptr(u32(dst) + done * 512), voidptr(bios_buf), n * 512)
+			C.memcpy(voidptr(u64(dst) + u64(done) * 512), voidptr(u64(bios_buf)), u64(n) * 512)
 		}
 		done += n
 	}
@@ -69,7 +69,7 @@ pub fn disk_write(lba u32, count u32, src voidptr) bool {
 	for done < count {
 		n := if count - done > 8 { u32(8) } else { count - done }
 		unsafe {
-			C.memcpy(voidptr(bios_buf), voidptr(u32(src) + done * 512), n * 512)
+			C.memcpy(voidptr(u64(bios_buf)), voidptr(u64(src) + u64(done) * 512), u64(n) * 512)
 		}
 		if !disk_xfer(true, lba + done, n) {
 			return false

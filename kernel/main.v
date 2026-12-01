@@ -12,7 +12,7 @@ fn main() {
 	if hend > 0xC0000000 {
 		hend = 0xC0000000
 	}
-	heap_init(r.base, hend)
+	heap_init(u64(r.base), u64(hend))
 	serial_puts('heap region base=${r.base:08x} len=${r.len:08x}\n')
 	if !gfx_init() {
 		serial_puts('no graphics mode\n')

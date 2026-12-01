@@ -3,22 +3,22 @@
 
 struct HeapBlk {
 mut:
-	size u32 // payload bytes
-	used u32
+	size u64 // payload bytes
+	used u64
 	next &HeapBlk = unsafe { nil }
 	prev &HeapBlk = unsafe { nil }
 }
 
-const blk_hdr = u32(16)
+const blk_hdr = u64(32)
 
 __global heap_head &HeapBlk
-__global heap_lo u32
-__global heap_hi u32
-__global heap_in_use u32
+__global heap_lo u64
+__global heap_hi u64
+__global heap_in_use u64
 __global heap_ready = false
 
-pub fn heap_init(start u32, end u32) {
-	s := (start + 15) & ~u32(15)
+pub fn heap_init(start u64, end u64) {
+	s := (start + 15) & ~u64(15)
 	heap_lo = s
 	heap_hi = end
 	unsafe {
@@ -33,16 +33,16 @@ pub fn heap_init(start u32, end u32) {
 	heap_ready = true
 }
 
-pub fn heap_total() u32 {
+pub fn heap_total() u64 {
 	return heap_hi - heap_lo
 }
 
-pub fn heap_used() u32 {
+pub fn heap_used() u64 {
 	return heap_in_use
 }
 
-fn heap_alloc(n u32) voidptr {
-	mut sz := (n + 15) & ~u32(15)
+fn heap_alloc(n u64) voidptr {
+	mut sz := (n + 15) & ~u64(15)
 	if sz == 0 {
 		sz = 16
 	}
@@ -51,7 +51,7 @@ fn heap_alloc(n u32) voidptr {
 		for b != nil {
 			if b.used == 0 && b.size >= sz {
 				if b.size >= sz + blk_hdr + 32 {
-					mut nb := &HeapBlk(u32(b) + blk_hdr + sz)
+					mut nb := &HeapBlk(u64(b) + blk_hdr + sz)
 					nb.size = b.size - sz - blk_hdr
 					nb.used = 0
 					nb.next = b.next
@@ -64,7 +64,7 @@ fn heap_alloc(n u32) voidptr {
 				}
 				b.used = 1
 				heap_in_use += b.size + blk_hdr
-				return voidptr(u32(b) + blk_hdr)
+				return voidptr(u64(b) + blk_hdr)
 			}
 			b = b.next
 		}
@@ -77,7 +77,7 @@ fn heap_free(p voidptr) {
 		return
 	}
 	unsafe {
-		mut b := &HeapBlk(u32(p) - blk_hdr)
+		mut b := &HeapBlk(u64(p) - blk_hdr)
 		if b.used == 0 {
 			return
 		}
@@ -104,7 +104,7 @@ fn heap_free(p voidptr) {
 }
 
 @[export: 'k_malloc']
-pub fn k_malloc(n u32) voidptr {
+pub fn k_malloc(n u64) voidptr {
 	p := heap_alloc(n)
 	if p == unsafe { nil } {
 		serial_puts('[heap] out of memory\n')
@@ -113,7 +113,7 @@ pub fn k_malloc(n u32) voidptr {
 }
 
 @[export: 'k_calloc']
-pub fn k_calloc(n u32, m u32) voidptr {
+pub fn k_calloc(n u64, m u64) voidptr {
 	total := n * m
 	p := heap_alloc(total)
 	if p != unsafe { nil } {
@@ -123,12 +123,12 @@ pub fn k_calloc(n u32, m u32) voidptr {
 }
 
 @[export: 'k_realloc']
-pub fn k_realloc(p voidptr, n u32) voidptr {
+pub fn k_realloc(p voidptr, n u64) voidptr {
 	if p == unsafe { nil } {
 		return heap_alloc(n)
 	}
 	unsafe {
-		b := &HeapBlk(u32(p) - blk_hdr)
+		b := &HeapBlk(u64(p) - blk_hdr)
 		if n <= b.size {
 			return p
 		}
@@ -147,5 +147,6 @@ pub fn k_free(p voidptr) {
 	heap_free(p)
 }
 
-fn C.memset(p voidptr, c int, n u32) voidptr
-fn C.memcpy(d voidptr, s voidptr, n u32) voidptr
+fn C.memset(p voidptr, c int, n u64) voidptr
+fn C.memcpy(d voidptr, s voidptr, n u64) voidptr
+fn C.memmove(d voidptr, s voidptr, n u64) voidptr

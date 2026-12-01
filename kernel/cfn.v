@@ -13,11 +13,10 @@ fn C.koutsw(port u16, buf voidptr, words u32)
 fn C.kcli()
 fn C.ksti()
 fn C.khlt()
-fn C.kget_eflags() u32
-fn C.kget_cr0() u32
-fn C.kget_cr2() u32
+fn C.kget_eflags() u64
+fn C.kget_cr0() u64
+fn C.kget_cr2() u64
 fn C.kload_idt(idtr voidptr)
-fn C.kload_gdt(gdtr voidptr)
 fn C.kbios_call(regs voidptr)
 
 fn C.kx87_sin(x f64) f64
@@ -30,11 +29,11 @@ fn C.kx87_exp(x f64) f64
 fn C.kx87_log(x f64) f64
 fn C.kx87_pow(x f64, y f64) f64
 fn C.kx87_floor(x f64) f64
+fn C.kx87_ceil(x f64) f64
 fn C.kx87_trunc(x f64) f64
 
-fn C.kisr_addr(v u32) u32
-fn C.kbootinfo() u32
-fn C.kcall_addr(addr u32)
+fn C.kisr_addr(v u32) u64
+fn C.kbootinfo() u64
 
 // Thin V-style wrappers
 @[inline]

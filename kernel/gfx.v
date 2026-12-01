@@ -37,7 +37,7 @@ pub fn gfx_init() bool {
 	fb_gs = (bi.green >> 8) & 0xFF
 	fb_bp = bi.blue & 0xFF
 	fb_bs = (bi.blue >> 8) & 0xFF
-	bb = unsafe { &u32(heap_alloc(u32(scr_w * scr_h * 4))) }
+	bb = unsafe { &u32(heap_alloc(u64(scr_w * scr_h * 4))) }
 	if bb == unsafe { nil } {
 		return false
 	}
@@ -257,9 +257,9 @@ fn present_rect(x0 int, y0 int, x1 int, y1 int) {
 	for y in y0 .. y1 {
 		unsafe {
 			src := &bb[y * scr_w + x0]
-			dst := fb_base + u32(y) * fb_pitch + u32(x0) * (fb_bpp / 8)
+			dst := u64(fb_base) + u64(y) * u64(fb_pitch) + u64(x0) * u64(fb_bpp / 8)
 			if fb_bpp == 32 && fb_rp == 16 && fb_gp == 8 && fb_bp == 0 {
-				C.memcpy(voidptr(dst), src, u32((x1 - x0) * 4))
+				C.memcpy(voidptr(dst), src, u64((x1 - x0) * 4))
 			} else if fb_bpp == 32 {
 				mut d := &u32(dst)
 				for i in 0 .. (x1 - x0) {

@@ -1,7 +1,7 @@
 // Runtime hooks for V's generated C: stdio back-end and process exit.
 
 @[export: 'k_fwrite']
-pub fn k_fwrite(p voidptr, size u32, n u32, f voidptr) u32 {
+pub fn k_fwrite(p voidptr, size u64, n u64, f voidptr) u64 {
 	total := int(size * n)
 	pb := unsafe { &u8(p) }
 	serial_write(pb, total)
