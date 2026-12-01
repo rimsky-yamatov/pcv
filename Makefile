@@ -4,16 +4,16 @@ CC       ?= gcc
 NASM     ?= nasm
 LD       ?= ld
 OBJCOPY  ?= objcopy
-QEMU     ?= qemu-system-i386
+QEMU     ?= qemu-system-x86_64
 
 BUILD    := build
-LIBGCC   := $(shell $(CC) -m32 -print-libgcc-file-name)
+LIBGCC   := $(shell $(CC) -m64 -print-libgcc-file-name)
 
-CFLAGS   := -m32 -march=i686 -mno-sse -mno-mmx -mfpmath=387 -ffreestanding \
-            -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
-            -fno-asynchronous-unwind-tables -fno-tree-loop-distribute-patterns \
-            -O2 -w -nostdlib -D_Thread_local= -Dthread_local= -include kernel/ksupport.h
-VFLAGS   := -arch i386 -gc none -enable-globals -d no_backtrace -d no_segfault_handler -b c
+CFLAGS   := -m64 -mcmodel=small -ffreestanding -fno-pic -fno-pie -mno-red-zone \
+            -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables \
+            -fno-tree-loop-distribute-patterns -O2 -w -nostdlib \
+            -D_Thread_local= -Dthread_local= -include kernel/ksupport.h
+VFLAGS   := -gc none -enable-globals -d no_backtrace -d no_segfault_handler -b c
 
 VSRC     := $(wildcard kernel/*.v)
 ASMSRC   := $(wildcard kernel/*.asm)
@@ -32,7 +32,7 @@ $(BUILD)/stage2.bin: boot/stage2.asm boot/config.inc $(wildcard boot/*.inc) | $(
 	$(NASM) -f bin -i boot/ $< -o $@
 
 $(BUILD)/%.o: kernel/%.asm boot/config.inc | $(BUILD)
-	$(NASM) -f elf32 -i kernel/ $< -o $@
+	$(NASM) -f elf64 -i kernel/ $< -o $@
 
 $(BUILD)/kernel_v.c: $(VSRC) | $(BUILD)
 	$(V) $(VFLAGS) -o $@ kernel
@@ -41,7 +41,7 @@ $(BUILD)/kernel_v.o: $(BUILD)/kernel_v.c kernel/ksupport.h Makefile
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/kernel.elf: $(ASMOBJ) $(BUILD)/kernel_v.o kernel/kernel.ld
-	$(LD) -m elf_i386 -T kernel/kernel.ld -nostdlib -o $@ $(BUILD)/entry.o $(filter-out $(BUILD)/entry.o,$(ASMOBJ)) $(BUILD)/kernel_v.o $(LIBGCC)
+	$(LD) -m elf_x86_64 -z max-page-size=0x1000 -z noexecstack -T kernel/kernel.ld -nostdlib -o $@ $(BUILD)/entry.o $(filter-out $(BUILD)/entry.o,$(ASMOBJ)) $(BUILD)/kernel_v.o $(LIBGCC)
 
 $(BUILD)/kernel.bin: $(BUILD)/kernel.elf
 	$(OBJCOPY) -O binary $< $@

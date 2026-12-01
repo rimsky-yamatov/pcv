@@ -1,11 +1,10 @@
-/* Prototypes for assembly helpers and V-exported entry points.
- * Force-included into the C that V generates. */
+/* Prototypes for assembly helpers. Force-included into the C that V generates. */
 #ifndef PCV_KSUPPORT_H
 #define PCV_KSUPPORT_H
 #include <stdint.h>
 #include <stddef.h>
 
-/* entry.asm: port I/O */
+/* cpu.asm: port I/O */
 uint8_t  kinb(uint16_t port);
 uint16_t kinw(uint16_t port);
 uint32_t kind(uint16_t port);
@@ -15,18 +14,23 @@ void koutd(uint16_t port, uint32_t v);
 void kinsw(uint16_t port, void *buf, uint32_t words);
 void koutsw(uint16_t port, const void *buf, uint32_t words);
 
-/* entry.asm: CPU helpers */
+/* cpu.asm: CPU helpers */
 void kcli(void);
 void ksti(void);
 void khlt(void);
-uint32_t kget_eflags(void);
-uint32_t kget_cr0(void);
-uint32_t kget_cr2(void);
+unsigned long long kget_eflags(void);
+unsigned long long kget_cr0(void);
+unsigned long long kget_cr2(void);
 void kload_idt(void *idtr);
-void kload_gdt(void *gdtr);
+
+/* entry.asm */
+unsigned long long kbootinfo(void);
 void kbios_call(void *regs);
 
-/* entry.asm: x87 maths */
+/* isr.asm */
+unsigned long long kisr_addr(uint32_t vector);
+
+/* x87.asm: maths */
 double kx87_sin(double x);
 double kx87_cos(double x);
 double kx87_tan(double x);
@@ -37,13 +41,6 @@ double kx87_exp(double x);
 double kx87_log(double x);
 double kx87_pow(double x, double y);
 double kx87_floor(double x);
+double kx87_ceil(double x);
 double kx87_trunc(double x);
-
-/* isr.asm */
-uint32_t kisr_addr(uint32_t vector);
-
-/* entry.asm: misc */
-uint32_t kbootinfo(void);
-void kcall_addr(uint32_t addr);
-
 #endif
