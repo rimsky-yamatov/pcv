@@ -1,171 +1,128 @@
-; Minimal libc surface needed by V's generated C and gcc itself.
-; Memory/string primitives are implemented here; allocation, stdio and exit
-; are forwarded to V functions (k_malloc, k_fwrite, ...).
-[bits 32]
+; Minimal libc surface needed by V's generated C and gcc itself (x86-64).
+; Memory/string primitives live here; allocation, stdio and exit are
+; forwarded to V functions (k_malloc, k_fwrite, ...).
+[bits 64]
 section .text
 
 global memcpy
 memcpy:
-    push esi
-    push edi
-    mov edi, [esp + 12]
-    mov esi, [esp + 16]
-    mov ecx, [esp + 20]
-    mov eax, edi
-    mov edx, ecx
+    mov rax, rdi
+    mov rcx, rdx
+    shr rcx, 3
     cld
-    shr ecx, 2
-    rep movsd
-    mov ecx, edx
-    and ecx, 3
+    rep movsq
+    mov rcx, rdx
+    and ecx, 7
     rep movsb
-    pop edi
-    pop esi
     ret
 
 global memmove
 memmove:
-    push esi
-    push edi
-    mov edi, [esp + 12]
-    mov esi, [esp + 16]
-    mov ecx, [esp + 20]
-    mov eax, edi
-    cmp edi, esi
+    mov rax, rdi
+    cmp rdi, rsi
     jbe .fwd
-    lea edx, [esi + ecx]
-    cmp edi, edx
+    lea rcx, [rsi + rdx]
+    cmp rdi, rcx
     jae .fwd
-    ; overlapping, copy backwards
-    lea esi, [esi + ecx - 1]
-    lea edi, [edi + ecx - 1]
+    lea rsi, [rsi + rdx - 1]
+    lea rdi, [rdi + rdx - 1]
+    mov rcx, rdx
     std
     rep movsb
     cld
-    jmp .done
+    ret
 .fwd:
-    mov edx, ecx
+    mov rcx, rdx
+    shr rcx, 3
     cld
-    shr ecx, 2
-    rep movsd
-    mov ecx, edx
-    and ecx, 3
+    rep movsq
+    mov rcx, rdx
+    and ecx, 7
     rep movsb
-.done:
-    pop edi
-    pop esi
     ret
 
 global memset
 memset:
-    push edi
-    mov edi, [esp + 8]
-    movzx eax, byte [esp + 12]
-    mov ecx, [esp + 16]
-    mov edx, eax
-    shl edx, 8
-    or eax, edx
-    mov edx, eax
-    shl edx, 16
-    or eax, edx
-    mov edx, ecx
+    mov r8, rdi
+    movzx eax, sil
+    mov rcx, 0x0101010101010101
+    imul rax, rcx
+    mov rcx, rdx
+    shr rcx, 3
     cld
-    shr ecx, 2
-    rep stosd
-    mov ecx, edx
-    and ecx, 3
+    rep stosq
+    mov rcx, rdx
+    and ecx, 7
     rep stosb
-    mov eax, [esp + 8]
-    pop edi
+    mov rax, r8
     ret
 
 global memcmp
 memcmp:
-    push esi
-    push edi
-    mov esi, [esp + 12]
-    mov edi, [esp + 16]
-    mov ecx, [esp + 20]
+    mov rcx, rdx
     xor eax, eax
-    test ecx, ecx
-    jz .eq
+    test rcx, rcx
+    jz .e
     cld
     repe cmpsb
-    je .eq
-    movzx eax, byte [esi - 1]
-    movzx edx, byte [edi - 1]
-    sub eax, edx
-.eq:
-    pop edi
-    pop esi
-    ret
+    je .e
+    movzx eax, byte [rdi - 1]
+    movzx ecx, byte [rsi - 1]
+    sub eax, ecx
+.e: ret
 
 global memchr
 memchr:
-    push edi
-    mov edi, [esp + 8]
-    mov eax, [esp + 12]
-    mov ecx, [esp + 16]
-    test ecx, ecx
+    mov rcx, rdx
+    mov eax, esi
+    test rcx, rcx
     jz .none
     cld
     repne scasb
     jne .none
-    lea eax, [edi - 1]
-    pop edi
+    lea rax, [rdi - 1]
     ret
 .none:
     xor eax, eax
-    pop edi
     ret
 
 global strchr
 strchr:
-    mov edx, [esp + 4]
-    movzx ecx, byte [esp + 8]
-.l: movzx eax, byte [edx]
+    movzx ecx, sil
+.l: movzx eax, byte [rdi]
     cmp eax, ecx
     je .f
     test eax, eax
     jz .n
-    inc edx
+    inc rdi
     jmp .l
-.f: mov eax, edx
+.f: mov rax, rdi
     ret
 .n: xor eax, eax
     ret
 
 global strlen
 strlen:
-    push edi
-    mov edi, [esp + 8]
     xor eax, eax
-    mov ecx, 0xFFFFFFFF
+    mov rcx, -1
     cld
     repne scasb
-    mov eax, 0xFFFFFFFE
-    sub eax, ecx
-    pop edi
+    mov rax, -2
+    sub rax, rcx
     ret
 
 global strcmp
 strcmp:
-    push esi
-    push edi
-    mov esi, [esp + 12]
-    mov edi, [esp + 16]
-.l: movzx eax, byte [esi]
-    movzx edx, byte [edi]
-    cmp eax, edx
+.l: movzx eax, byte [rdi]
+    movzx ecx, byte [rsi]
+    cmp eax, ecx
     jne .d
     test eax, eax
     jz .d
-    inc esi
-    inc edi
+    inc rdi
+    inc rsi
     jmp .l
-.d: sub eax, edx
-    pop edi
-    pop esi
+.d: sub eax, ecx
     ret
 
 ; ---- allocation: forward to V heap ----
@@ -190,8 +147,7 @@ free:
     jmp k_free
 global aligned_alloc          ; (alignment, size): our heap is 16-byte aligned
 aligned_alloc:
-    mov eax, [esp + 8]
-    mov [esp + 4], eax
+    mov rdi, rsi
     jmp k_malloc
 global fwrite
 fwrite:
@@ -201,8 +157,8 @@ exit:
     jmp k_exit
 global abort
 abort:
-    push dword 134
-    call k_exit
+    mov edi, 134
+    jmp k_exit
 
 ; ---- stdio / process stubs (no-ops) ----
 global fflush
@@ -235,13 +191,14 @@ getpid:
     ret
 global syscall
 syscall:
-    mov eax, -1
+    mov rax, -1
     ret
 
 section .data
+align 8
 global stdout
 global stderr
 global stdin
-stdin:  dd 0
-stdout: dd 1
-stderr: dd 2
+stdin:  dq 0
+stdout: dq 1
+stderr: dq 2
