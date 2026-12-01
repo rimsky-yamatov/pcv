@@ -1,47 +1,69 @@
-; Interrupt/exception entry stubs. Every vector builds the same frame and
-; calls the V function isr_dispatch(frame).
+; Interrupt/exception entry stubs (x86-64). Every vector builds the same
+; frame and calls the V function isr_dispatch(frame).
 ;
 ; Frame layout seen by V (lowest address first):
-;   gs fs es ds | edi esi ebp esp_dummy ebx edx ecx eax | int_no err | eip cs eflags
-[bits 32]
+;   r15 r14 r13 r12 r11 r10 r9 r8 rdi rsi rbp rbx rdx rcx rax |
+;   int_no err | rip cs rflags rsp ss
+; The SSE/x87 state is saved with fxsave below the frame.
+[bits 64]
 section .text
 extern isr_dispatch
 
 %macro ISR_NOERR 1
 isr%1:
-    push dword 0
-    push dword %1
+    push qword 0
+    push qword %1
     jmp isr_common
 %endmacro
 
 %macro ISR_ERR 1
 isr%1:
-    push dword %1
+    push qword %1
     jmp isr_common
 %endmacro
 
 isr_common:
-    pushad
-    push ds
-    push es
-    push fs
-    push gs
-    mov ax, 0x10
-    mov ds, ax
-    mov es, ax
-    mov fs, ax
-    mov gs, ax
+    push rax
+    push rcx
+    push rdx
+    push rbx
+    push rbp
+    push rsi
+    push rdi
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbp, rsp
+    sub rsp, 512
+    and rsp, -16
+    fxsave [rsp]
+    mov rdi, rbp
     cld
-    push esp
     call isr_dispatch
-    add esp, 4
-    pop gs
-    pop fs
-    pop es
-    pop ds
-    popad
-    add esp, 8
-    iretd
+    fxrstor [rsp]
+    mov rsp, rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rdi
+    pop rsi
+    pop rbp
+    pop rbx
+    pop rdx
+    pop rcx
+    pop rax
+    add rsp, 16
+    iretq
 
 ISR_NOERR 0
 ISR_NOERR 1
@@ -80,25 +102,26 @@ ISR_NOERR 31
 ISR_NOERR i
 %assign i i+1
 %endrep
-; software interrupt 0x80: system call gate for BASIC CALL / future use
 ISR_NOERR 128
 
-; uint32_t kisr_addr(uint32_t vector): address of the stub for a vector
+; uint64_t kisr_addr(uint32_t vector): address of the stub for a vector
 global kisr_addr
 kisr_addr:
-    mov eax, [esp + 4]
+    mov eax, edi
     cmp eax, 128
     je .sys
-    mov eax, [isr_table + eax * 4]
+    lea rdx, [rel isr_table]
+    mov rax, [rdx + rax * 8]
     ret
 .sys:
-    mov eax, isr128
+    lea rax, [rel isr128]
     ret
 
 section .data
+align 8
 isr_table:
 %assign i 0
 %rep 48
-    dd isr %+ i
+    dq isr %+ i
 %assign i i+1
 %endrep
