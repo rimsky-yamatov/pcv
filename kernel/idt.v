@@ -5,38 +5,45 @@ struct IdtEntry {
 mut:
 	lo    u16
 	sel   u16
-	zero  u8
+	ist   u8
 	flags u8
-	hi    u16
+	mid   u16
+	hi    u32
+	zero  u32
 }
 
 @[packed]
 struct Idtr {
 mut:
 	limit u16
-	base  u32
+	base  u64
 }
 
 // Register frame pushed by isr.asm (lowest address first).
 pub struct Frame {
 pub mut:
-	gs     u32
-	fs     u32
-	es     u32
-	ds     u32
-	edi    u32
-	esi    u32
-	ebp    u32
-	esp_d  u32
-	ebx    u32
-	edx    u32
-	ecx    u32
-	eax    u32
-	int_no u32
-	err    u32
-	eip    u32
-	cs     u32
-	eflags u32
+	r15    u64
+	r14    u64
+	r13    u64
+	r12    u64
+	r11    u64
+	r10    u64
+	r9     u64
+	r8     u64
+	rdi    u64
+	rsi    u64
+	rbp    u64
+	rbx    u64
+	rdx    u64
+	rcx    u64
+	rax    u64
+	int_no u64
+	err    u64
+	rip    u64
+	cs     u64
+	rflags u64
+	rsp    u64
+	ss     u64
 }
 
 __global idt [256]IdtEntry
@@ -49,28 +56,32 @@ const exc_names = ['Divide error', 'Debug', 'NMI', 'Breakpoint', 'Overflow', 'Bo
 	'Reserved', 'Reserved', 'Reserved', 'Reserved', 'Reserved', 'Reserved', 'Reserved', 'Reserved',
 	'Reserved', 'Security', 'Reserved']
 
-fn idt_set_gate(n int, addr u32, flags u8) {
+fn idt_set_gate(n int, addr u64, flags u8) {
 	idt[n].lo = u16(addr & 0xFFFF)
-	idt[n].sel = 0x08
-	idt[n].zero = 0
+	idt[n].sel = 0x28
+	idt[n].ist = 0
 	idt[n].flags = flags
-	idt[n].hi = u16(addr >> 16)
+	idt[n].mid = u16((addr >> 16) & 0xFFFF)
+	idt[n].hi = u32(addr >> 32)
+	idt[n].zero = 0
 }
 
 pub fn idt_init() {
 	for i in 0 .. 256 {
 		idt[i].lo = 0
 		idt[i].sel = 0
-		idt[i].zero = 0
+		idt[i].ist = 0
 		idt[i].flags = 0
+		idt[i].mid = 0
 		idt[i].hi = 0
+		idt[i].zero = 0
 	}
 	for i in 0 .. 48 {
 		idt_set_gate(i, C.kisr_addr(u32(i)), 0x8E)
 	}
 	idt_set_gate(0x80, C.kisr_addr(0x80), 0xEE)
 	idtr.limit = u16(sizeof(IdtEntry) * 256 - 1)
-	idtr.base = u32(&idt[0])
+	idtr.base = u64(&idt[0])
 	C.kload_idt(&idtr)
 }
 
@@ -154,11 +165,11 @@ fn exception(f &Frame) {
 	n := int(f.int_no)
 	name := if n < exc_names.len { exc_names[n] } else { 'Exception' }
 	mut msg := 'EXCEPTION ${n}: ${name}\n'
-	msg += 'EIP=${f.eip:08x} CS=${f.cs:04x} EFLAGS=${f.eflags:08x} ERR=${f.err:08x}\n'
-	msg += 'EAX=${f.eax:08x} EBX=${f.ebx:08x} ECX=${f.ecx:08x} EDX=${f.edx:08x}\n'
-	msg += 'ESI=${f.esi:08x} EDI=${f.edi:08x} EBP=${f.ebp:08x}'
+	msg += 'RIP=${f.rip:016x} CS=${f.cs:04x} RFLAGS=${f.rflags:08x} ERR=${f.err:08x}\n'
+	msg += 'RAX=${f.rax:016x} RBX=${f.rbx:016x} RCX=${f.rcx:016x} RDX=${f.rdx:016x}\n'
+	msg += 'RSI=${f.rsi:016x} RDI=${f.rdi:016x} RBP=${f.rbp:016x} RSP=${f.rsp:016x}'
 	if n == 14 {
-		msg += ' CR2=${C.kget_cr2():08x}'
+		msg += ' CR2=${C.kget_cr2():016x}'
 	}
 	msg += '\n'
 	serial_puts(msg)
