@@ -17,6 +17,9 @@
 %define BIOS_BUF        0x3000          ; 8 KiB disk bounce buffer (to 0x5000)
 %define FONT_BUF        0x5000          ; 8x16 BIOS font copy (4 KiB)
 %define RM_STACK        0x7000
+%define PML4            0x91000         ; long-mode page tables (identity map, 4 GiB)
+%define PDPT            0x92000
+%define PD0             0x93000         ; PD0..PD3 are contiguous (4 pages)
 
 ; BOOTINFO field offsets
 %define BI_MAGIC        0x00
