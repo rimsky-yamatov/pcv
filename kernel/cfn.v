@@ -83,37 +83,49 @@ pub fn hlt() {
 
 // Raw physical memory access (flat 32-bit segments, no paging).
 @[inline]
-pub fn peek8(addr u32) u8 {
+pub fn peek8(addr u64) u8 {
 	return unsafe { *(&u8(addr)) }
 }
 
 @[inline]
-pub fn peek16(addr u32) u16 {
+pub fn peek16(addr u64) u16 {
 	return unsafe { *(&u16(addr)) }
 }
 
 @[inline]
-pub fn peek32(addr u32) u32 {
+pub fn peek32(addr u64) u32 {
 	return unsafe { *(&u32(addr)) }
 }
 
 @[inline]
-pub fn poke8(addr u32, v u8) {
+pub fn poke8(addr u64, v u8) {
 	unsafe {
 		*(&u8(addr)) = v
 	}
 }
 
 @[inline]
-pub fn poke16(addr u32, v u16) {
+pub fn poke16(addr u64, v u16) {
 	unsafe {
 		*(&u16(addr)) = v
 	}
 }
 
 @[inline]
-pub fn poke32(addr u32, v u32) {
+pub fn poke32(addr u64, v u32) {
 	unsafe {
 		*(&u32(addr)) = v
+	}
+}
+
+@[inline]
+pub fn peek64(addr u64) u64 {
+	return unsafe { *(&u64(addr)) }
+}
+
+@[inline]
+pub fn poke64(addr u64, v u64) {
+	unsafe {
+		*(&u64(addr)) = v
 	}
 }
