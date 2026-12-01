@@ -12,7 +12,12 @@ fn main() {
 	if hend > 0xC0000000 {
 		hend = 0xC0000000
 	}
-	heap_init(u64(r.base), u64(hend))
+	mut hstart := u64(r.base)
+	if hstart < heap_base {
+		hstart = heap_base // below that: kernel, runtime area and program space
+	}
+	heap_init(hstart, u64(hend))
+	rt_init()
 	serial_puts('heap region base=${r.base:08x} len=${r.len:08x}\n')
 	if !gfx_init() {
 		serial_puts('no graphics mode\n')
@@ -43,6 +48,15 @@ fn main() {
 		println('mkdir: ${fs_mkdir('SUB')}')
 		println('write2: ${fs_write_file('SUB/IN.TXT', 'inside'.bytes())}')
 		println('rename: ${fs_rename('HELLO.TXT', 'HI.TXT')}')
+		img := fs_read_file('TEST.ELF') or { []u8{} }
+		if img.len > 0 {
+			println('running TEST.ELF (${img.len} bytes)')
+			code := elf_exec(img) or {
+				println('exec failed: ${err.msg()}')
+				-1
+			}
+			println('exit code ${code}')
+		}
 	} else {
 		println('FAT mount failed')
 	}
