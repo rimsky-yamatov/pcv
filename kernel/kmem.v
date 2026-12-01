@@ -1,0 +1,29 @@
+// Fixed physical memory layout (identity mapped, long mode).
+//
+//   0x000010000  kernel image          (loaded by stage2)
+//   0x000080000  kernel stack (64 KiB, grows down from 0x90000)
+//   0x000100000  free
+//   0x000300000  runtime function table for compiled programs
+//   0x000301000  program control page (poll flag, current line, ...)
+//   0x000302000  BASIC variable slots (8 bytes each)
+//   0x000380000  BASIC value stack
+//   0x000390000  BASIC GOSUB stack
+//   0x000400000  program space: ELF images are loaded here (12 MiB)
+//   0x001000000  kernel heap (to the end of RAM)
+
+pub const rt_table_addr = u64(0x300000)
+pub const ctl_addr = u64(0x301000)
+pub const var_area = u64(0x302000)
+pub const var_area_end = u64(0x380000)
+pub const vstack_addr = u64(0x380000)
+pub const gstack_addr = u64(0x390000)
+pub const prog_base = u64(0x400000)
+pub const prog_end = u64(0x1000000)
+pub const heap_base = u64(0x1000000)
+
+// control page fields
+pub const ctl_poll = ctl_addr + 0 // u8: set by the timer/keyboard IRQ
+pub const ctl_line = ctl_addr + 4 // u32: line number being executed
+pub const ctl_defseg = ctl_addr + 8 // u32: DEF SEG value
+pub const ctl_lastx = ctl_addr + 12 // i32: last graphics point
+pub const ctl_lasty = ctl_addr + 16 // i32
