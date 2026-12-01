@@ -1,0 +1,35 @@
+; Run a loaded program: kelf_run(entry) calls it and returns its exit code;
+; kelf_abort(code) unwinds back to kelf_run from anywhere (break, errors).
+[bits 64]
+section .text
+
+global kelf_run
+kelf_run:
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    mov [rel elf_rsp], rsp
+    sub rsp, 8
+    call rdi
+    xor eax, eax
+.out:
+    mov rsp, [rel elf_rsp]
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
+    ret
+
+global kelf_abort
+kelf_abort:
+    mov eax, edi
+    jmp kelf_run.out
+
+section .data
+align 8
+elf_rsp: dq 0
