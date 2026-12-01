@@ -1,12 +1,14 @@
-; bios_call: call a real-mode BIOS interrupt from 32-bit protected mode.
+; bios_call: call a real-mode BIOS interrupt from 64-bit long mode.
 ;
-;   void bios_call(struct bios_regs *r);        (cdecl, interrupts are masked)
+;   void bios_call(struct bios_regs *r);        (SysV: r in rdi, interrupts masked)
 ;
 ; struct bios_regs (11 dwords):
 ;   eax ebx ecx edx esi edi ebp es ds flags intno
 ;
-; The register block is bounced through low memory (BIOS_REGS), so callers
-; must also place any buffers below 1 MiB (see BIOS_BUF / BIOS_DAP).
+; Path: long mode -> compatibility mode -> 32-bit protected (paging off,
+; LME off) -> 16-bit protected -> real mode, and back again. The register
+; block is bounced through low memory (BIOS_REGS), so callers must also place
+; any buffers below 1 MiB (see BIOS_BUF / BIOS_DAP).
 
 %define R_EAX   0
 %define R_EBX   4
@@ -20,19 +22,47 @@
 %define R_FLAGS 36
 %define R_INTNO 40
 
-[bits 32]
+[bits 64]
 bios_call:
-    pushad
-    pushfd
+    push rbx
+    push rbp
+    push r12
+    push r13
+    push r14
+    push r15
+    pushfq
     cli
-    mov esi, [esp + 40]             ; argument (after pushad+pushfd+ret)
-    mov [saved_ptr], esi
-    mov [saved_esp], esp
+    mov [saved_rsp], rsp
+    mov [saved_ptr], rdi
     sidt [saved_idt]
+    mov rax, cr3
+    mov [saved_cr3], rax
+    mov rsi, rdi
     mov edi, BIOS_REGS
     mov ecx, 11
     cld
     rep movsd
+    push qword 0x08                 ; far return into 32-bit compatibility mode
+    lea rax, [rel .compat]
+    push rax
+    retfq
+
+[bits 32]
+.compat:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    mov eax, cr0
+    and eax, 0x7FFFFFFF             ; paging off (leaves long mode)
+    mov cr0, eax
+    mov ecx, 0xC0000080
+    rdmsr
+    and eax, ~0x100                 ; LME off
+    wrmsr
+    mov eax, cr4
+    and eax, ~0x20                  ; PAE off
+    mov cr4, eax
     jmp 0x18:.p16
 
 [bits 16]
@@ -102,21 +132,51 @@ bios_call:
     mov fs, ax
     mov gs, ax
     mov ss, ax
-    mov esp, [saved_esp]
+    mov esp, [saved_rsp]
+    ; back to long mode
+    mov eax, cr4
+    or eax, 0x20
+    mov cr4, eax
+    mov eax, [saved_cr3]
+    mov cr3, eax
+    mov ecx, 0xC0000080
+    rdmsr
+    or eax, 0x100
+    wrmsr
+    mov eax, cr0
+    or eax, 0x80000000
+    mov cr0, eax
+    jmp 0x28:.lm
+
+[bits 64]
+.lm:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    mov ss, ax
+    mov rsp, [saved_rsp]
     lidt [saved_idt]
     mov esi, BIOS_REGS
-    mov edi, [saved_ptr]
+    mov rdi, [saved_ptr]
     mov ecx, 11
     cld
     rep movsd
-    popfd
-    popad
+    popfq
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbp
+    pop rbx
     ret
 
-align 4
-saved_esp:  dd 0
-saved_ptr:  dd 0
+align 8
+saved_rsp:  dq 0
+saved_ptr:  dq 0
+saved_cr3:  dq 0
 saved_idt:  dw 0
-            dd 0
+            dq 0
 rm_idtr:    dw 0x03FF
             dd 0
