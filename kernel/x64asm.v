@@ -445,3 +445,55 @@ fn elf_w64(mut f []u8, v u64) {
 		f << u8((v >> u64(i * 8)) & 0xFF)
 	}
 }
+
+// ---- integer helpers used for logical operators, ON GOTO, GOSUB ----
+// cvttsd2si rcx, xmm0
+pub fn (mut a Asm) cvttsd2si_rcx() {
+	a.code << [u8(0xF2), 0x48, 0x0F, 0x2C, 0xC8]
+}
+
+pub fn (mut a Asm) and_rax_rcx() {
+	a.code << [u8(0x48), 0x21, 0xC8]
+}
+
+pub fn (mut a Asm) or_rax_rcx() {
+	a.code << [u8(0x48), 0x09, 0xC8]
+}
+
+pub fn (mut a Asm) xor_rax_rcx() {
+	a.code << [u8(0x48), 0x31, 0xC8]
+}
+
+pub fn (mut a Asm) not_rax() {
+	a.code << [u8(0x48), 0xF7, 0xD0]
+}
+
+// cmp eax, 0
+pub fn (mut a Asm) cmp_eax_0() {
+	a.code << [u8(0x83), 0xF8, 0x00]
+}
+
+// cmp rax, imm8
+pub fn (mut a Asm) cmp_rax_imm8(n int) {
+	a.code << [u8(0x48), 0x83, 0xF8, u8(n)]
+}
+
+// GOSUB return stack in r13: push return address / pop and jump
+pub fn (mut a Asm) gs_push_rax() {
+	// mov [r13+0], rax ; add r13, 8
+	a.code << [u8(0x49), 0x89, 0x45, 0x00, 0x49, 0x83, 0xC5, 0x08]
+}
+
+pub fn (mut a Asm) gs_pop_jmp() {
+	// sub r13, 8 ; mov rax, [r13+0] ; jmp rax
+	a.code << [u8(0x49), 0x83, 0xED, 0x08, 0x49, 0x8B, 0x45, 0x00, 0xFF, 0xE0]
+}
+
+// mov rdi, rax / mov rsi, rax
+pub fn (mut a Asm) mov_rdi_rax() {
+	a.code << [u8(0x48), 0x89, 0xC7]
+}
+
+pub fn (mut a Asm) mov_rsi_rax() {
+	a.code << [u8(0x48), 0x89, 0xC6]
+}
