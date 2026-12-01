@@ -1,63 +1,58 @@
-; Port I/O and CPU control helpers (cdecl).
-[bits 32]
+; Port I/O and CPU control helpers (System V AMD64 ABI).
+[bits 64]
 section .text
 
 global kinb
 kinb:
-    mov edx, [esp + 4]
+    mov edx, edi
     xor eax, eax
     in al, dx
     ret
 global kinw
 kinw:
-    mov edx, [esp + 4]
+    mov edx, edi
     xor eax, eax
     in ax, dx
     ret
 global kind
 kind:
-    mov edx, [esp + 4]
+    mov edx, edi
     in eax, dx
     ret
 global koutb
 koutb:
-    mov edx, [esp + 4]
-    mov eax, [esp + 8]
+    mov edx, edi
+    mov eax, esi
     out dx, al
     ret
 global koutw
 koutw:
-    mov edx, [esp + 4]
-    mov eax, [esp + 8]
+    mov edx, edi
+    mov eax, esi
     out dx, ax
     ret
 global koutd
 koutd:
-    mov edx, [esp + 4]
-    mov eax, [esp + 8]
+    mov edx, edi
+    mov eax, esi
     out dx, eax
     ret
 ; void kinsw(port, buf, words)
 global kinsw
 kinsw:
-    push edi
-    mov edx, [esp + 8]
-    mov edi, [esp + 12]
-    mov ecx, [esp + 16]
+    mov ecx, edx
+    mov edx, edi
+    mov rdi, rsi
     cld
     rep insw
-    pop edi
     ret
 ; void koutsw(port, buf, words)
 global koutsw
 koutsw:
-    push esi
-    mov edx, [esp + 8]
-    mov esi, [esp + 12]
-    mov ecx, [esp + 16]
+    mov ecx, edx
+    mov edx, edi
     cld
     rep outsw
-    pop esi
     ret
 
 global kcli
@@ -74,32 +69,18 @@ khlt:
     ret
 global kget_eflags
 kget_eflags:
-    pushfd
-    pop eax
+    pushfq
+    pop rax
     ret
 global kget_cr0
 kget_cr0:
-    mov eax, cr0
+    mov rax, cr0
     ret
 global kget_cr2
 kget_cr2:
-    mov eax, cr2
+    mov rax, cr2
     ret
 global kload_idt
 kload_idt:
-    mov eax, [esp + 4]
-    lidt [eax]
-    ret
-global kload_gdt
-kload_gdt:
-    mov eax, [esp + 4]
-    lgdt [eax]
-    mov ax, 0x10
-    mov ds, ax
-    mov es, ax
-    mov fs, ax
-    mov gs, ax
-    mov ss, ax
-    jmp 0x08:.flush
-.flush:
+    lidt [rdi]
     ret
