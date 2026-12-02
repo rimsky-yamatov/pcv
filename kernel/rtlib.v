@@ -5,9 +5,6 @@
 // calling convention. Strings are pointers to [len u32][bytes...] blocks;
 // a null pointer is the empty string.
 
-pub const rt_print_str = 0
-pub const rt_print_num = 1
-pub const rt_print_nl = 2
 
 fn rt_set(idx int, f voidptr) {
 	poke64(rt_table_addr + u64(idx) * 8, u64(f))
