@@ -1,51 +1,128 @@
-// Runtime library for compiled programs.
-//
-// Compiled code calls these through a table of function pointers at
-// rt_table_addr (call [rt_table_addr + index*8]) using the System V AMD64
-// calling convention. Strings are pointers to [len u32][bytes...] blocks;
-// a null pointer is the empty string.
-
+// Runtime library registration: fills the function table that compiled
+// programs call through (see rtidx.v for the indices).
 
 fn rt_set(idx int, f voidptr) {
 	poke64(rt_table_addr + u64(idx) * 8, u64(f))
 }
 
+fn rt_fail_stub() {
+	rt_fail('Not implemented')
+}
+
 pub fn rt_init() {
+	for i in 0 .. 256 {
+		rt_set(i, voidptr(rt_fail_stub))
+	}
 	rt_set(rt_print_str, voidptr(rtf_print_str))
 	rt_set(rt_print_num, voidptr(rtf_print_num))
 	rt_set(rt_print_nl, voidptr(rtf_print_nl))
-}
-
-// ---- string blocks ----
-fn bs_len(p u64) int {
-	if p == 0 {
-		return 0
-	}
-	return int(peek32(p))
-}
-
-fn bs_string(p u64) string {
-	n := bs_len(p)
-	if n == 0 {
-		return ''
-	}
-	return unsafe { tos(&u8(p + 4), n) }
-}
-
-// ---- console output (channel 0 = screen) ----
-fn out_write(s string) {
-	kprint(s)
-}
-
-fn rtf_print_str(p u64) {
-	out_write(bs_string(p))
-}
-
-fn rtf_print_num(x f64) {
-	s := fmt_num(x)
-	out_write(if x >= 0 { ' ' + s + ' ' } else { s + ' ' })
-}
-
-fn rtf_print_nl() {
-	out_write('\n')
+	rt_set(rt_print_comma, voidptr(rtf_print_comma))
+	rt_set(rt_print_tab, voidptr(rtf_print_tab))
+	rt_set(rt_print_spc, voidptr(rtf_print_spc))
+	rt_set(rt_treset, voidptr(rtf_treset))
+	rt_set(rt_poll, voidptr(rtf_poll))
+	rt_set(rt_sassign, voidptr(rtf_sassign))
+	rt_set(rt_cat, voidptr(rtf_cat))
+	rt_set(rt_scmp, voidptr(rtf_scmp))
+	rt_set(rt_pow, voidptr(rtf_pow))
+	rt_set(rt_mod, voidptr(rtf_mod))
+	rt_set(rt_idiv, voidptr(rtf_idiv))
+	rt_set(rt_int, voidptr(rtf_int))
+	rt_set(rt_fix, voidptr(rtf_fix))
+	rt_set(rt_sgn, voidptr(rtf_sgn))
+	rt_set(rt_abs, voidptr(rtf_abs))
+	rt_set(rt_sin, voidptr(rtf_sin))
+	rt_set(rt_cos, voidptr(rtf_cos))
+	rt_set(rt_tan, voidptr(rtf_tan))
+	rt_set(rt_atn, voidptr(rtf_atn))
+	rt_set(rt_exp, voidptr(rtf_exp))
+	rt_set(rt_log, voidptr(rtf_log))
+	rt_set(rt_rnd, voidptr(rtf_rnd))
+	rt_set(rt_len, voidptr(rtf_len))
+	rt_set(rt_asc, voidptr(rtf_asc))
+	rt_set(rt_val, voidptr(rtf_val))
+	rt_set(rt_instr, voidptr(rtf_instr))
+	rt_set(rt_instr3, voidptr(rtf_instr3))
+	rt_set(rt_chr, voidptr(rtf_chr))
+	rt_set(rt_left, voidptr(rtf_left))
+	rt_set(rt_right, voidptr(rtf_right))
+	rt_set(rt_mid, voidptr(rtf_mid))
+	rt_set(rt_mid2, voidptr(rtf_mid2))
+	rt_set(rt_str, voidptr(rtf_str))
+	rt_set(rt_hex, voidptr(rtf_hex))
+	rt_set(rt_oct, voidptr(rtf_oct))
+	rt_set(rt_bin, voidptr(rtf_bin))
+	rt_set(rt_string, voidptr(rtf_string))
+	rt_set(rt_space, voidptr(rtf_space))
+	rt_set(rt_inkey, voidptr(rtf_inkey))
+	rt_set(rt_date, voidptr(rtf_date))
+	rt_set(rt_time, voidptr(rtf_time))
+	rt_set(rt_ucase, voidptr(rtf_ucase))
+	rt_set(rt_lcase, voidptr(rtf_lcase))
+	rt_set(rt_ltrim, voidptr(rtf_ltrim))
+	rt_set(rt_rtrim, voidptr(rtf_rtrim))
+	rt_set(rt_timer, voidptr(rtf_timer))
+	rt_set(rt_point, voidptr(rtf_point))
+	rt_set(rt_fre, voidptr(rtf_fre))
+	rt_set(rt_eof, voidptr(rtf_eof))
+	rt_set(rt_pos, voidptr(rtf_pos))
+	rt_set(rt_csrlin, voidptr(rtf_csrlin))
+	rt_set(rt_inputs, voidptr(rtf_inputs))
+	rt_set(rt_lof, voidptr(rtf_lof))
+	rt_set(rt_dim, voidptr(rtf_dim))
+	rt_set(rt_aget1, voidptr(rtf_aget1))
+	rt_set(rt_aget2, voidptr(rtf_aget2))
+	rt_set(rt_aget3, voidptr(rtf_aget3))
+	rt_set(rt_aset1, voidptr(rtf_aset1))
+	rt_set(rt_aset2, voidptr(rtf_aset2))
+	rt_set(rt_aset3, voidptr(rtf_aset3))
+	rt_set(rt_agets1, voidptr(rtf_agets1))
+	rt_set(rt_agets2, voidptr(rtf_agets2))
+	rt_set(rt_agets3, voidptr(rtf_agets3))
+	rt_set(rt_asets1, voidptr(rtf_asets1))
+	rt_set(rt_asets2, voidptr(rtf_asets2))
+	rt_set(rt_asets3, voidptr(rtf_asets3))
+	rt_set(rt_input_start, voidptr(rtf_input_start))
+	rt_set(rt_input_n, voidptr(rtf_input_n))
+	rt_set(rt_input_s, voidptr(rtf_input_s))
+	rt_set(rt_line_input, voidptr(rtf_line_input))
+	rt_set(rt_set_out, voidptr(rtf_set_out))
+	rt_set(rt_clr_out, voidptr(rtf_clr_out))
+	rt_set(rt_set_in, voidptr(rtf_set_in))
+	rt_set(rt_clr_in, voidptr(rtf_clr_in))
+	rt_set(rt_dinit, voidptr(rtf_dinit))
+	rt_set(rt_read_n, voidptr(rtf_read_n))
+	rt_set(rt_read_s, voidptr(rtf_read_s))
+	rt_set(rt_restore, voidptr(rtf_restore))
+	rt_set(rt_cls, voidptr(rtf_cls))
+	rt_set(rt_locate, voidptr(rtf_locate))
+	rt_set(rt_color, voidptr(rtf_color))
+	rt_set(rt_screen, voidptr(rtf_screen))
+	rt_set(rt_pset, voidptr(rtf_pset))
+	rt_set(rt_preset, voidptr(rtf_preset))
+	rt_set(rt_line, voidptr(rtf_line))
+	rt_set(rt_circle, voidptr(rtf_circle))
+	rt_set(rt_paint, voidptr(rtf_paint))
+	rt_set(rt_width, voidptr(rtf_width))
+	rt_set(rt_beep, voidptr(rtf_beep))
+	rt_set(rt_sound, voidptr(rtf_sound))
+	rt_set(rt_randomize, voidptr(rtf_randomize))
+	rt_set(rt_files, voidptr(rtf_files))
+	rt_set(rt_load, voidptr(rtf_load))
+	rt_set(rt_save, voidptr(rtf_save))
+	rt_set(rt_run, voidptr(rtf_run))
+	rt_set(rt_list, voidptr(rtf_list))
+	rt_set(rt_new, voidptr(rtf_new))
+	rt_set(rt_kill, voidptr(rtf_kill))
+	rt_set(rt_name, voidptr(rtf_name))
+	rt_set(rt_chdir, voidptr(rtf_chdir))
+	rt_set(rt_mkdir, voidptr(rtf_mkdir))
+	rt_set(rt_clear, voidptr(rtf_clear))
+	rt_set(rt_gui, voidptr(rtf_gui))
+	rt_set(rt_delay, voidptr(rtf_delay))
+	rt_set(rt_open, voidptr(rtf_open))
+	rt_set(rt_close, voidptr(rtf_close))
+	rt_set(rt_system, voidptr(rtf_system))
+	rt_set(rt_edit, voidptr(rtf_edit))
+	rt_set(rt_stop, voidptr(rtf_stop))
 }

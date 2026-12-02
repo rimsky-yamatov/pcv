@@ -311,7 +311,7 @@ fn rtf_instr3(n f64, a u64, b u64) f64 {
 
 fn rtf_chr(n f64) u64 {
 	mut b := [u8(int(n) & 0xFF)]
-	return temp_from_bytes(&b[0], 1)
+	return temp_from_bytes(b.data, 1)
 }
 
 fn rtf_left(p u64, n f64) u64 {

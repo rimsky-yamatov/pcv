@@ -138,6 +138,9 @@ pub fn kbd_irq() {
 			c = c - `A` + 1
 		}
 	}
+	if c == 3 {
+		poke8(ctl_poll, 2) // Ctrl+C: ask the running program to break
+	}
 	kq_push(u16(c))
 }
 

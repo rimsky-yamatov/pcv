@@ -13,6 +13,9 @@ pub fn timer_init() {
 
 pub fn timer_irq() {
 	tick_count++
+	if (tick_count & 1) == 0 && peek8(ctl_poll) == 0 {
+		poke8(ctl_poll, 1)
+	}
 }
 
 pub fn ticks() u32 {
