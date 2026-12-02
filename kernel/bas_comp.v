@@ -553,21 +553,22 @@ fn (mut c Comp) parse_indices() !int {
 	return n
 }
 
+fn (mut c Comp) push_int(v int) {
+	c.a.mov_imm32(r_rax, u32(v))
+	c.a.vs_push_rax()
+}
+
 fn (mut c Comp) array_get(name string) !Ty {
 	id := c.arr_id(name)
+	c.push_int(id)
 	n := c.parse_indices()!
 	ty := name_ty(name)
-	// indices are on the value stack; array id goes in rdi, indices in xmm0..
-	mut args := []Ty{}
+	mut args := [Ty.str]
 	for _ in 0 .. n {
 		args << Ty.num
 	}
-	for i := n - 1; i >= 0; i-- {
-		c.a.vs_pop_xmm(i)
-	}
-	c.a.mov_imm32(r_rdi, u32(id))
 	base := if ty == .num { rt_aget1 } else { rt_agets1 }
-	c.rt_call(base + n - 1)
+	c.rt_call_stack(base + n - 1, args)
 	return ty
 }
 

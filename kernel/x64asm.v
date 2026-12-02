@@ -497,3 +497,14 @@ pub fn (mut a Asm) mov_rdi_rax() {
 pub fn (mut a Asm) mov_rsi_rax() {
 	a.code << [u8(0x48), 0x89, 0xC6]
 }
+
+// mov [abs32], eax
+pub fn (mut a Asm) store32_eax(addr u32) {
+	a.code << [u8(0x89), 0x04, 0x25]
+	a.w32(addr)
+}
+
+// cvttsd2si eax, xmm0
+pub fn (mut a Asm) cvttsd2si_eax() {
+	a.code << [u8(0xF2), 0x0F, 0x2C, 0xC0]
+}
