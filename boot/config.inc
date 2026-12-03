@@ -5,7 +5,7 @@
 %define KERNEL_LBA      64
 %define KERNEL_SEG      0x1000          ; kernel is loaded at 0x10000
 %define KERNEL_ADDR     0x10000
-%define KERNEL_STACK    0x90000
+%define KERNEL_STACK    0x200000        ; stack grows down from here (256 KiB+ free below)
 
 %define BOOTINFO        0x0500          ; boot information block
 %define E820_BUF        0x0600          ; up to 64 entries * 24 bytes
@@ -17,9 +17,9 @@
 %define BIOS_BUF        0x3000          ; 8 KiB disk bounce buffer (to 0x5000)
 %define FONT_BUF        0x5000          ; 8x16 BIOS font copy (4 KiB)
 %define RM_STACK        0x7000
-%define PML4            0x91000         ; long-mode page tables (identity map, 4 GiB)
-%define PDPT            0x92000
-%define PD0             0x93000         ; PD0..PD3 are contiguous (4 pages)
+%define PML4            0x2F0000        ; long-mode page tables (identity map, 4 GiB)
+%define PDPT            0x2F1000
+%define PD0             0x2F2000        ; PD0..PD3 are contiguous (4 pages)
 
 ; BOOTINFO field offsets
 %define BI_MAGIC        0x00
