@@ -196,7 +196,3 @@ pub fn basic_main() {
 		direct_line(line)
 	}
 }
-
-pub fn gui_main() {
-	kprint('GUI is not available yet\n')
-}
