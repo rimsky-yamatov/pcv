@@ -425,7 +425,7 @@ pub fn elf_wrap(body []u8, entry_off int) []u8 {
 	elf_w64(mut f, 64) // phoff
 	elf_w64(mut f, 0) // shoff
 	f << [u8(0), 0, 0, 0] // flags
-	f << [u8(64), 0, u8(56), 0, 1, 0, 0, 0, 0, 0] // ehsize, phentsize, phnum, shentsize, shnum, shstrndx
+	f << [u8(64), 0, u8(56), 0, 1, 0, 0, 0, 0, 0, 0, 0] // ehsize, phentsize, phnum, shentsize, shnum, shstrndx
 	// program header
 	total := u64(hdr + body.len)
 	f << [u8(1), 0, 0, 0] // PT_LOAD
