@@ -1,0 +1,202 @@
+// The BASIC environment: direct mode, program entry, RUN / COMPILE.
+// This is what PC-V boots into (like N88-BASIC on a PC-98).
+
+const banner = 'PC-V BASIC Ver 1.0  (native x86-64 compiler)'
+
+fn str_upper(s string) string {
+	mut o := []u8{}
+	for i in 0 .. s.len {
+		c := s[i]
+		o << if c >= `a` && c <= `z` { c - 32 } else { c }
+	}
+	return o.bytestr()
+}
+
+fn trim_sp(s string) string {
+	mut a := 0
+	mut b := s.len
+	for a < b && (s[a] == ` ` || s[a] == `\t`) {
+		a++
+	}
+	for b > a && (s[b - 1] == ` ` || s[b - 1] == `\t`) {
+		b--
+	}
+	return s[a..b]
+}
+
+fn unquote(s string) string {
+	t := trim_sp(s)
+	if t.len >= 2 && t[0] == `"` && t[t.len - 1] == `"` {
+		return t[1..t.len - 1]
+	}
+	if t.len >= 1 && t[0] == `"` {
+		return t[1..]
+	}
+	return t
+}
+
+fn has_ext(name string, ext string) bool {
+	u := str_upper(name)
+	return u.len >= ext.len && u[u.len - ext.len..] == ext
+}
+
+// Run a compiled image and report how it ended.
+fn exec_image(img []u8) {
+	files_close_all()
+	poke8(ctl_poll, 0)
+	kbd_flush()
+	code := elf_exec(img) or {
+		kprint('${err.msg()}\n')
+		-1
+	}
+	out_chan = 0
+	in_chan = 0
+	console_flush()
+	if code == 101 {
+		handle_pending()
+	}
+}
+
+fn kbd_flush() {
+	kq_tail = kq_head
+}
+
+fn run_program() {
+	runtime_clear_vars()
+	img := compile_program() or {
+		kprint('${err.msg()}\n')
+		return
+	}
+	exec_image(img)
+}
+
+fn run_file(name string) {
+	if has_ext(name, '.ELF') {
+		data := fs_read_file(name) or {
+			kprint('File not found\n')
+			return
+		}
+		exec_image(data)
+		return
+	}
+	if !prog_load(name) {
+		kprint('File not found\n')
+		return
+	}
+	run_program()
+}
+
+fn compile_to_file(name string) {
+	runtime_clear_vars()
+	img := compile_program() or {
+		kprint('${err.msg()}\n')
+		return
+	}
+	out := with_ext(name, '.ELF')
+	if fs_write_file(out, img) {
+		kprint('Written ${str_upper(out)} (${img.len} bytes)\n')
+	} else {
+		kprint('Disk write error\n')
+	}
+}
+
+fn handle_pending() {
+	cmd := pending_cmd
+	arg := pending_arg
+	pending_cmd = ''
+	pending_arg = ''
+	match cmd {
+		'RUN' {
+			if arg == '' {
+				run_program()
+			} else {
+				run_file(arg)
+			}
+		}
+		'SYSTEM' {
+			files_close_all()
+			reboot()
+		}
+		'GUI' {
+			gui_main()
+		}
+		else {}
+	}
+}
+
+pub fn reboot() {
+	cli()
+	for _ in 0 .. 100000 {
+		if (inb(0x64) & 2) == 0 {
+			break
+		}
+	}
+	outb(0x64, 0xFE)
+	for {
+		hlt()
+	}
+}
+
+// Execute one line typed at the prompt.
+fn direct_line(line string) {
+	t := trim_sp(line)
+	if t.len == 0 {
+		return
+	}
+	if t[0] >= `0` && t[0] <= `9` {
+		prog_add_text(t)
+		return
+	}
+	u := str_upper(t)
+	if u == 'RUN' {
+		run_program()
+		return
+	}
+	if u.starts_with('RUN ') || u.starts_with('RUN"') {
+		rest := trim_sp(t[3..])
+		if rest.len > 0 && rest[0] >= `0` && rest[0] <= `9` {
+			run_program()
+		} else {
+			run_file(unquote(rest))
+		}
+		return
+	}
+	if u.starts_with('COMPILE') {
+		rest := unquote(t[7..])
+		compile_to_file(if rest.len > 0 { rest } else { 'A' })
+		return
+	}
+	if has_ext(t, '.ELF') && !t.contains(' ') {
+		run_file(t)
+		return
+	}
+	img := compile_direct(t) or {
+		kprint('${err.msg()}\n')
+		return
+	}
+	exec_image(img)
+}
+
+pub fn basic_main() {
+	kprint('${banner}\n')
+	kprint('${heap_total() / 1024 / 1024} MiB RAM  ${fat_free_bytes() / 1024} KiB free\n')
+	bc.begin()
+	comp_symbols_reset()
+	// optional auto-start
+	if fs_exists('AUTOEXEC.ELF') {
+		run_file('AUTOEXEC.ELF')
+	} else if fs_exists('AUTOEXEC.BAS') {
+		run_file('AUTOEXEC.BAS')
+	}
+	for {
+		kprint('Ok\n')
+		console_flush()
+		kbd_flush()
+		line := read_line()
+		direct_line(line)
+	}
+}
+
+pub fn gui_main() {
+	kprint('GUI is not available yet\n')
+}

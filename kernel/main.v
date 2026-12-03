@@ -31,43 +31,10 @@ fn main() {
 	kbd_init()
 	mouse_init()
 	sti()
-	println('PC-V')
-	println('heap ${heap_total() / 1024 / 1024} MiB, mouse ${mouse_ok}')
 	if fat_mount() {
-		println('FAT16 ok: ${fat_free_bytes() / 1024} KiB free of ${fat_total_bytes() / 1024} KiB')
-		ents := fs_list('/') or { []DirEnt{} }
-		for e in ents {
-			println('${e.name:-12} ${e.size:8} ${if e.is_dir() { '<DIR>' } else { '' }}')
-		}
-		data := fs_read_file('HELLO.TXT') or { []u8{} }
-		println('read ${data.len} bytes')
-		mut w := []u8{}
-		for i in 0 .. 5000 {
-			w << u8(`A` + i % 26)
-		}
-		println('write: ${fs_write_file('TEST.BIN', w)}')
-		println('mkdir: ${fs_mkdir('SUB')}')
-		println('write2: ${fs_write_file('SUB/IN.TXT', 'inside'.bytes())}')
-		println('rename: ${fs_rename('HELLO.TXT', 'HI.TXT')}')
-		img := fs_read_file('TEST.ELF') or { []u8{} }
-		if img.len > 0 {
-			println('running TEST.ELF (${img.len} bytes)')
-			code := elf_exec(img) or {
-				println('exec failed: ${err.msg()}')
-				-1
-			}
-			println('exit code ${code}')
-		}
+		fs_cwd_path = '/'
 	} else {
-		println('FAT mount failed')
+		kprint('FAT16 volume not found - file commands are unavailable\n')
 	}
-	for {
-		c := kbd_wait()
-		if c < 256 {
-			con.putc(u8(c))
-		} else {
-			print('<${c:x}>')
-		}
-		console_flush()
-	}
+	basic_main()
 }
