@@ -17,6 +17,37 @@ __global heap_hi u64
 __global heap_in_use u64
 __global heap_ready = false
 
+// V initialises constant arrays/maps in _vinit(), before main() can set the
+// real heap up. Those allocations come from this small static arena and are
+// never freed.
+const early_size = 65536
+
+__global early_buf [65536]u8
+__global early_pos u64
+
+fn early_alloc(n u64) voidptr {
+	sz := (n + 15) & ~u64(15)
+	start := u64(&early_buf[0]) + early_pos
+	if early_pos + blk_hdr + sz > u64(early_size) {
+		return unsafe { nil }
+	}
+	unsafe {
+		mut b := &HeapBlk(start)
+		b.size = sz
+		b.used = 1
+		b.next = nil
+		b.prev = nil
+	}
+	early_pos += blk_hdr + sz
+	return voidptr(start + blk_hdr)
+}
+
+fn in_early(p voidptr) bool {
+	a := u64(p)
+	base := u64(&early_buf[0])
+	return a >= base && a < base + u64(early_size)
+}
+
 pub fn heap_init(start u64, end u64) {
 	s := (start + 15) & ~u64(15)
 	heap_lo = s
@@ -42,6 +73,9 @@ pub fn heap_used() u64 {
 }
 
 fn heap_alloc(n u64) voidptr {
+	if !heap_ready {
+		return early_alloc(n)
+	}
 	mut sz := (n + 15) & ~u64(15)
 	if sz == 0 {
 		sz = 16
@@ -73,7 +107,7 @@ fn heap_alloc(n u64) voidptr {
 }
 
 fn heap_free(p voidptr) {
-	if p == unsafe { nil } {
+	if p == unsafe { nil } || in_early(p) {
 		return
 	}
 	unsafe {

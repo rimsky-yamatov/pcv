@@ -19,5 +19,7 @@ SECTIONS
         __bss_end = .;
     }
     __kernel_end = .;
+    /* 0xA0000 and up is the VGA window: kernel image + bss must stay below it */
+    ASSERT(__kernel_end <= 0x9F000, "kernel image too large: must end below 0x9F000")
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.note.gnu.property) }
 }
