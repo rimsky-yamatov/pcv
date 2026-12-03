@@ -16,7 +16,12 @@ pub fn rt_runtime_init() {
 
 fn rt_fail(msg string) {
 	out_flush_console()
-	kprint('\n${msg} in ${peek32(ctl_line)}\n')
+	ln := peek32(ctl_line)
+	if ln == 0 {
+		kprint('\n${msg}\n')
+	} else {
+		kprint('\n${msg} in ${ln}\n')
+	}
 	elf_abort(102)
 }
 

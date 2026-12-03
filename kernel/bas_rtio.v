@@ -114,16 +114,49 @@ fn rtf_clr_in() {
 // ---- line input ----
 fn do_break() {
 	console_flush()
-	kprint('\nBreak in ${peek32(ctl_line)}\n')
+	ln := peek32(ctl_line)
+	if ln == 0 {
+		kprint('\nBreak\n')
+	} else {
+		kprint('\nBreak in ${ln}\n')
+	}
 	elf_abort(103)
+}
+
+__global hist []string
+__global hist_pos int
+
+fn replace_line(mut buf []u8, text string) {
+	for buf.len > 0 {
+		buf.delete_last()
+		kprint('\b \b')
+	}
+	for i in 0 .. text.len {
+		buf << text[i]
+	}
+	kprint(text)
 }
 
 pub fn read_line() string {
 	mut buf := []u8{}
+	hist_pos = hist.len
 	for {
 		k := kbd_wait()
+		if k == key_up && hist_pos > 0 {
+			hist_pos--
+			replace_line(mut buf, hist[hist_pos])
+			continue
+		}
+		if k == key_down && hist_pos < hist.len {
+			hist_pos++
+			replace_line(mut buf, if hist_pos < hist.len { hist[hist_pos] } else { '' })
+			continue
+		}
 		if k == 13 || k == 10 {
 			kprint('\n')
+			if buf.len > 0 && (hist.len == 0 || hist[hist.len - 1] != buf.bytestr()) {
+				hist << buf.bytestr()
+			}
 			break
 		}
 		if k == 3 {
