@@ -202,6 +202,9 @@ fn (mut c Comp) statement() ! {
 		'CLEAR' {
 			c.rt_call(rt_clear)
 		}
+		'MOUNT' {
+			c.call_stmt(rt_mount, 'n', 0, -1.0)!
+		}
 		'GUI' {
 			c.rt_call(rt_gui)
 		}

@@ -180,6 +180,9 @@ fn direct_line(line string) {
 pub fn basic_main() {
 	kprint('${banner}\n')
 	kprint('${heap_total() / 1024 / 1024} MiB RAM  ${fat_free_bytes() / 1024} KiB free\n')
+	if fs.ok {
+		kprint('${fat_describe()}\n')
+	}
 	bc.begin()
 	comp_symbols_reset()
 	serial_mirror = true // from here on, console output is mirrored to COM1 (used by the tests)

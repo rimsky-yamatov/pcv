@@ -31,7 +31,8 @@ fn main() {
 	kbd_init()
 	mouse_init()
 	sti()
-	if fat_mount() {
+	disk_init()
+	if fat_mount_auto() {
 		fs_cwd_path = '/'
 	} else {
 		kprint('FAT16 volume not found - file commands are unavailable\n')

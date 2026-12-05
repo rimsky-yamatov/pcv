@@ -2,12 +2,40 @@
 // Works for anything the BIOS can boot from: HDD, SATA, USB sticks.
 
 __global disk_errors u32
+__global disk_drive u32
+__global disk_edd bool
+
+pub fn disk_init() {
+	disk_drive = bi.drive
+	disk_edd = bi.edd != 0
+}
+
+// Select another BIOS drive (0x80..0x8F). Returns false if it does not exist
+// or cannot be read through the EDD (LBA) interface.
+pub fn disk_select(drive u32) bool {
+	if drive == bi.drive {
+		disk_drive = drive
+		disk_edd = bi.edd != 0
+		return true
+	}
+	mut r := BiosRegs{}
+	r.eax = 0x4100
+	r.ebx = 0x55AA
+	r.edx = drive
+	bios_int(0x13, mut r)
+	if (r.flags & 1) != 0 || (r.ebx & 0xFFFF) != 0xAA55 || (r.ecx & 1) == 0 {
+		return false
+	}
+	disk_drive = drive
+	disk_edd = true
+	return true
+}
 
 fn disk_xfer(write bool, lba u32, count u32) bool {
 	mut tries := 0
 	for tries < 3 {
 		mut r := BiosRegs{}
-		if bi.edd != 0 {
+		if disk_edd {
 			poke8(bios_dap, 0x10)
 			poke8(bios_dap + 1, 0)
 			poke16(bios_dap + 2, u16(count))
@@ -16,7 +44,7 @@ fn disk_xfer(write bool, lba u32, count u32) bool {
 			poke32(bios_dap + 8, lba)
 			poke32(bios_dap + 12, 0)
 			r.eax = if write { u32(0x4300) } else { u32(0x4200) }
-			r.edx = bi.drive
+			r.edx = disk_drive
 			r.esi = bios_dap
 			r.ds = 0
 		} else {
@@ -30,7 +58,7 @@ fn disk_xfer(write bool, lba u32, count u32) bool {
 			s := lba % spt + 1
 			r.eax = (if write { u32(0x0300) } else { u32(0x0200) }) | count
 			r.ecx = ((c & 0xFF) << 8) | ((c >> 2) & 0xC0) | s
-			r.edx = (h << 8) | bi.drive
+			r.edx = (h << 8) | disk_drive
 			r.ebx = bios_buf
 			r.es = 0
 		}
@@ -41,7 +69,7 @@ fn disk_xfer(write bool, lba u32, count u32) bool {
 		// reset and retry
 		mut rr := BiosRegs{}
 		rr.eax = 0
-		rr.edx = bi.drive
+		rr.edx = disk_drive
 		bios_int(0x13, mut rr)
 		tries++
 	}

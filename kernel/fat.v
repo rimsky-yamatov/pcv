@@ -17,6 +17,8 @@ pub mut:
 	fat          []u8
 	fat_dirty    []bool
 	label        string
+	drive        u32
+	writable     bool
 }
 
 __global fs Fat
@@ -41,6 +43,7 @@ fn wr32(mut b []u8, off int, v u32) {
 	b[off + 3] = u8((v >> 24) & 0xFF)
 }
 
+// Mount the FAT16 volume on the currently selected disk.
 pub fn fat_mount() bool {
 	fs = Fat{}
 	mut mbr := []u8{len: 512}
@@ -100,8 +103,47 @@ pub fn fat_mount() bool {
 	if !disk_read(fs.fat_lba, fat_secs, fs.fat.data) {
 		return false
 	}
+	mut lab := []u8{}
+	for i in 43 .. 54 {
+		if bs[i] != ` ` {
+			lab << bs[i]
+		}
+	}
+	fs.label = lab.bytestr()
+	fs.drive = disk_drive
+	// writable? write the boot sector back unchanged
+	fs.writable = disk_write(start, 1, bs.data)
 	fs.ok = true
+	fs_cwd = 0
+	fs_cwd_path = '/'
 	return true
+}
+
+// Drive scan: a disk whose volume label is PCVDATA is the persistent volume.
+// Otherwise the boot disk is used.
+pub fn fat_mount_auto() bool {
+	for d in u32(0x80) .. u32(0x90) {
+		if !disk_select(d) {
+			continue
+		}
+		if fat_mount() && fs.label == 'PCVDATA' {
+			return true
+		}
+	}
+	disk_select(bi.drive)
+	return fat_mount()
+}
+
+pub fn fat_mount_drive(drive u32) bool {
+	if !disk_select(drive) {
+		return false
+	}
+	return fat_mount()
+}
+
+pub fn fat_describe() string {
+	mode := if fs.writable { 'writable' } else { 'READ-ONLY' }
+	return 'Volume ${fs.label} on drive ${hex_str(fs.drive)}h (${mode})'
 }
 
 @[inline]

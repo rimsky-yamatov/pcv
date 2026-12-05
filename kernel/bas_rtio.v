@@ -634,3 +634,31 @@ fn rtf_poll() {
 	}
 	poke8(ctl_poll, 0)
 }
+
+fn rtf_mount(n f64) {
+	if n < 0 {
+		out_write('Drive  Volume       State\n')
+		old := disk_drive
+		cwd := fs_cwd
+		cwdp := fs_cwd_path
+		for d in u32(0x80) .. u32(0x90) {
+			if !disk_select(d) {
+				continue
+			}
+			mut cur := fs
+			if fat_mount() {
+				out_write('${hex_str(d)}h    ${fs.label:-12} ${if fs.writable { 'writable' } else { 'read-only' }}${if fs.drive == cur.drive && cur.ok { '  (current)' } else { '' }}\n')
+			}
+			fs = cur
+			fs_cwd = cwd
+			fs_cwd_path = cwdp
+		}
+		disk_select(old)
+		return
+	}
+	if !fat_mount_drive(u32(n)) {
+		rt_fail('Disk not found')
+		return
+	}
+	out_write('${fat_describe()}\n')
+}

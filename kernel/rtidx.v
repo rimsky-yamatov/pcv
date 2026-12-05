@@ -118,3 +118,4 @@ pub const rt_error = 122
 pub const rt_end = 123
 pub const rt_compile = 124
 pub const rt_poke_hook = 125
+pub const rt_mount = 126
