@@ -219,7 +219,11 @@ static void type_text(struct vm *vm, const char *s, int enter)
 
 static void mouse_to(struct vm *vm, int x, int y)
 {
-    mon(vm, "mouse_move -2000 -2000");
+    /* PS/2 packets carry 9-bit deltas: go to the corner in small steps */
+    for (int i = 0; i < 12; i++) {
+        mon(vm, "mouse_move -60 -60");
+        msleep(40);
+    }
     msleep(200);
     int cx = 0, cy = 0;
     while (cx != x || cy != y) {
@@ -452,7 +456,7 @@ static int cmd_gui(const char *boot)
     msleep(500);
     struct ppm m;
     if (screendump(&vm, "/tmp/qtest_gui2.ppm", &m) == 0)
-        check_px(&m, 60, 400, 0xC0C0C0, "start menu panel", &bad);
+        check_px(&m, 146, 300, 0xC0C0C0, "start menu panel", &bad);
     else
         bad++;
     vm_stop(&vm);
