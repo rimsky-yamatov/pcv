@@ -89,9 +89,40 @@ fn rtf_line(x1 f64, y1 f64, x2 f64, y2 f64, c f64, mode f64) {
 	set_last(bx, by)
 }
 
-fn rtf_circle(x f64, y f64, r f64, c f64) {
-	circle(int(x), int(y), int(r), color_of(c))
-	set_last(int(x), int(y))
+fn rtf_circle(x f64, y f64, r f64, c f64, a0 f64, a1 f64, asp f64) {
+	col := color_of(c)
+	cx := int(x)
+	cy := int(y)
+	mut rx := r
+	mut ry := r
+	if asp > 0 && asp < 1 {
+		ry = r * asp
+	} else if asp > 1 {
+		rx = r / asp
+	}
+	set_last(cx, cy)
+	if a0 < 0 && a1 < 0 && rx == ry {
+		circle(cx, cy, int(r), col)
+		return
+	}
+	two_pi := 6.283185307179586
+	start := if a0 < 0 { 0.0 } else { a0 }
+	mut end := if a1 < 0 { two_pi } else { a1 }
+	if end < start {
+		end += two_pi
+	}
+	big := if rx > ry { rx } else { ry }
+	mut steps := int((end - start) * big)
+	if steps < 16 {
+		steps = 16
+	}
+	for i in 0 .. steps + 1 {
+		a := start + (end - start) * f64(i) / f64(steps)
+		px := cx + int(C.kx87_cos(a) * rx + 0.5)
+		py := cy - int(C.kx87_sin(a) * ry + 0.5)
+		put_pixel(px, py, col)
+	}
+	mark_dirty(cx - int(rx) - 1, cy - int(ry) - 1, cx + int(rx) + 2, cy + int(ry) + 2)
 }
 
 fn rtf_paint(x f64, y f64, c f64, border f64) {

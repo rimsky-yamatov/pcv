@@ -39,6 +39,11 @@ struct LitRef {
 	off int
 }
 
+struct LabRef {
+	pos   int // offset in the literal pool receiving a code address
+	label int
+}
+
 pub struct Asm {
 pub mut:
 	code   []u8
@@ -46,6 +51,7 @@ pub mut:
 	fixups []Fixup
 	lits   []u8 // literal pool (strings, constants), appended after the code
 	refs   []LitRef
+	lab_refs []LabRef
 }
 
 pub fn (mut a Asm) b(x u8) {
@@ -406,6 +412,17 @@ pub fn (mut a Asm) finish(base u64) ![]u8 {
 		a.code[r.pos + 2] = u8((addr >> 16) & 0xFF)
 		a.code[r.pos + 3] = u8((addr >> 24) & 0xFF)
 	}
+	for r in a.lab_refs {
+		t := a.labels[r.label]
+		if t < 0 {
+			return error('internal: unbound label in table')
+		}
+		addr := u32(base + u64(t))
+		a.lits[r.pos] = u8(addr & 0xFF)
+		a.lits[r.pos + 1] = u8((addr >> 8) & 0xFF)
+		a.lits[r.pos + 2] = u8((addr >> 16) & 0xFF)
+		a.lits[r.pos + 3] = u8((addr >> 24) & 0xFF)
+	}
 	mut out := a.code.clone()
 	out << a.lits
 	return out
@@ -507,4 +524,10 @@ pub fn (mut a Asm) store32_eax(addr u32) {
 // cvttsd2si eax, xmm0
 pub fn (mut a Asm) cvttsd2si_eax() {
 	a.code << [u8(0xF2), 0x0F, 0x2C, 0xC0]
+}
+
+// mov [abs32], rsp
+pub fn (mut a Asm) store_rsp(addr u32) {
+	a.code << [u8(0x48), 0x89, 0x24, 0x25]
+	a.w32(addr)
 }

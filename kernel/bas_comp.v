@@ -28,6 +28,28 @@ pub:
 	exit int
 }
 
+pub struct LoopCtx {
+pub:
+	top  int
+	exit int
+}
+
+pub struct IfCtx {
+pub mut:
+	else_l   int
+	end_l    int
+	has_else bool
+}
+
+pub struct SelCtx {
+pub mut:
+	slot    int
+	ty      Ty
+	end_l   int
+	next_l  int
+	started bool
+}
+
 pub struct Comp {
 pub mut:
 	a           Asm
@@ -46,9 +68,13 @@ pub mut:
 	line_refs   []int
 	fors        []ForCtx
 	whiles      []WhileCtx
+	loops       []LoopCtx
+	ifs         []IfCtx
+	sels        []SelCtx
 	data_off    map[int]int
 	data_tab    []u8
 	end_label   int
+	errtab_off  int = -1
 	need_reset  bool
 }
 
@@ -354,6 +380,19 @@ fn (mut c Comp) num_binop(sse_op u8) {
 	c.a.sse_rr(sse_op, 0, 1)
 }
 
+// left on the value stack, right (divisor) in xmm0: check for zero, then divide
+fn (mut c Comp) num_div() {
+	ok := c.a.new_label()
+	c.a.movsd_rr(1, 0)
+	c.a.xorpd(2, 2)
+	c.a.ucomisd_rr(1, 2)
+	c.a.jcc(cc_ne, ok)
+	c.rt_call(rt_divzero)
+	c.a.bind(ok)
+	c.a.vs_pop_xmm(0)
+	c.a.sse_rr(0x5E, 0, 1)
+}
+
 fn (mut c Comp) num_binop_rt(idx int) {
 	c.a.movsd_rr(1, 0)
 	c.a.vs_pop_xmm(0)
@@ -420,7 +459,11 @@ fn (mut c Comp) e_mul() !Ty {
 		c.a.vs_push_xmm0()
 		rt := c.e_neg()!
 		c.need_num(rt)!
-		c.num_binop(if op == '*' { u8(0x59) } else { u8(0x5E) })
+		if op == '*' {
+			c.num_binop(u8(0x59))
+		} else {
+			c.num_div()
+		}
 	}
 	return t
 }
@@ -593,6 +636,16 @@ fn (mut c Comp) call_func(f FuncSpec) !Ty {
 		return error('Syntax error')
 	}
 	c.next()
+	if f.name == 'VARPTR' {
+		v := c.next()
+		if v.kind != .ident {
+			return error('Syntax error')
+		}
+		slot := c.var_slot(v.s)!
+		c.expect_op(')')!
+		c.const_num(f64(slot_addr(slot)))
+		return .num
+	}
 	// inline single-argument forms
 	match f.name {
 		'SQR', 'CINT', 'CSNG', 'CDBL', 'PEEK', 'PEEKW', 'PEEKP', 'PEEKPW', 'PEEKPD', 'INP' {

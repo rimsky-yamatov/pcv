@@ -134,7 +134,20 @@ fn (mut c Comp) data_pre_pass(lines []ProgLine) ! {
 		pool << u8((n >> u64(k * 8)) & 0xFF)
 	}
 	pool << t
+	// line table for ON ERROR / RESUME: [count u32] then (line u32, address u32)*
+	for pool.len % 8 != 0 {
+		pool << 0
+	}
+	c.errtab_off = pool.len
+	data_u32(mut pool, u32(lines.len))
+	mut refs := []LabRef{}
+	for l in lines {
+		data_u32(mut pool, u32(l.num))
+		refs << LabRef{pool.len, c.line_label(l.num)}
+		data_u32(mut pool, 0)
+	}
 	c.a.lits = pool
+	c.a.lab_refs = refs
 }
 
 // ---- compile driver ----
@@ -147,12 +160,16 @@ fn (mut c Comp) begin() {
 	c.line_refs = []int{}
 	c.fors = []ForCtx{}
 	c.whiles = []WhileCtx{}
+	c.loops = []LoopCtx{}
+	c.ifs = []IfCtx{}
+	c.sels = []SelCtx{}
 	c.data_off = map[int]int{}
 	c.data_tab = []u8{}
 	c.need_reset = false
 	c.fn_depth = 0
 	c.scope = map[string]int{}
 	c.end_label = c.a.new_label()
+	c.errtab_off = -1
 }
 
 fn (mut c Comp) prologue() {
@@ -165,8 +182,15 @@ fn (mut c Comp) prologue() {
 	c.a.sub_rsp(8)
 	c.a.mov_imm32(12, u32(vstack_addr))
 	c.a.mov_imm32(13, u32(gstack_addr))
+	c.a.store_rsp(u32(ctl_rsp))
 	c.a.mov_lit(r_rdi, 0) // data table
 	c.rt_call(rt_dinit)
+	if c.errtab_off >= 0 {
+		c.a.mov_lit(r_rdi, c.errtab_off)
+	} else {
+		c.a.mov_imm32(r_rdi, 0)
+	}
+	c.rt_call(rt_errtab)
 }
 
 fn (mut c Comp) epilogue() {

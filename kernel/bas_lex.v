@@ -22,7 +22,9 @@ const keywords = ['AND', 'OR', 'XOR', 'NOT', 'MOD', 'EQV', 'IMP', 'TO', 'STEP', 
 	'SCREEN', 'PSET', 'PRESET', 'CIRCLE', 'PAINT', 'WIDTH', 'BEEP', 'SOUND', 'POKE', 'POKEW', 'POKEP',
 	'POKEPW', 'POKEPD', 'OUT', 'CALL', 'RANDOMIZE', 'FILES', 'LOAD', 'SAVE', 'RUN', 'LIST', 'NEW',
 	'KILL', 'NAME', 'CHDIR', 'MKDIR', 'SWAP', 'OPEN', 'CLOSE', 'AS', 'OUTPUT', 'APPEND', 'USING',
-	'SEG', 'CLEAR', 'GUI', 'DELAY', 'FOR_', 'EDIT', 'CONT', 'CD', 'TRON', 'TROFF', 'VIEW', 'SLEEP', 'MOUNT']
+	'SEG', 'CLEAR', 'GUI', 'DELAY', 'EDIT', 'CONT', 'CD', 'TRON', 'TROFF', 'VIEW', 'SLEEP', 'MOUNT', 'DO', 'LOOP', 'EXIT', 'UNTIL', 'SELECT', 'CASE', 'IS',
+	'RESUME', 'ERROR', 'PLAY', 'BLOAD', 'BSAVE', 'BLOADP', 'BSAVEP', 'GET', 'PUT', 'WRITE', 'CONST',
+	'ERASE', 'ELSEIF', 'RMDIR']
 
 pub fn is_keyword(s string) bool {
 	for k in keywords {

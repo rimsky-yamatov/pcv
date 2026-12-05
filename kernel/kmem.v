@@ -28,3 +28,4 @@ pub const ctl_line = ctl_addr + 4 // u32: line number being executed
 pub const ctl_defseg = ctl_addr + 8 // u32: DEF SEG value
 pub const ctl_lastx = ctl_addr + 12 // i32: last graphics point
 pub const ctl_lasty = ctl_addr + 16 // i32
+pub const ctl_rsp = ctl_addr + 24 // u64: rsp of the running program (for ON ERROR)

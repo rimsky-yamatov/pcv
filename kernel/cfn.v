@@ -129,3 +129,5 @@ pub fn poke64(addr u64, v u64) {
 		*(&u64(addr)) = v
 	}
 }
+
+fn C.kerr_jump(addr u64)

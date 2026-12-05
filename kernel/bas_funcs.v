@@ -65,6 +65,15 @@ const funcs = [
 	FuncSpec{'LTRIM$', rt_ltrim, 's', 0, .str},
 	FuncSpec{'RTRIM$', rt_rtrim, 's', 0, .str},
 	FuncSpec{'INPUT$', rt_inputs, 'nn', 1, .str},
+	FuncSpec{'ATAN2', rt_atan2, 'nn', 0, .num},
+	FuncSpec{'LOG10', rt_log10, 'n', 0, .num},
+	FuncSpec{'MIN', rt_min, 'nn', 0, .num},
+	FuncSpec{'MAX', rt_max, 'nn', 0, .num},
+	FuncSpec{'FLOOR', rt_floor, 'n', 0, .num},
+	FuncSpec{'CEIL', rt_ceil, 'n', 0, .num},
+	FuncSpec{'ERR', rt_err, '', 0, .num},
+	FuncSpec{'ERL', rt_erl, '', 0, .num},
+	FuncSpec{'VARPTR', -1, 's', 0, .num},
 ]
 
 pub fn find_func(name string) ?FuncSpec {

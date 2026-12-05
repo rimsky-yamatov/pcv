@@ -14,17 +14,6 @@ pub fn rt_runtime_init() {
 	temp_pos = 0
 }
 
-fn rt_fail(msg string) {
-	out_flush_console()
-	ln := peek32(ctl_line)
-	if ln == 0 {
-		kprint('\n${msg}\n')
-	} else {
-		kprint('\n${msg} in ${ln}\n')
-	}
-	elf_abort(102)
-}
-
 fn bs_len(p u64) int {
 	if p == 0 {
 		return 0

@@ -30,6 +30,15 @@ kelf_abort:
     mov eax, edi
     jmp kelf_run.out
 
+; kerr_jump(handler): ON ERROR - drop back to the program frame and jump to the
+; handler address (program value/GOSUB stacks are reset)
+global kerr_jump
+kerr_jump:
+    mov rsp, [0x301018]
+    mov r12d, 0x380000
+    mov r13d, 0x390000
+    jmp rdi
+
 section .data
 align 8
 elf_rsp: dq 0

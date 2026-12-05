@@ -40,6 +40,10 @@ fn (mut c Comp) at_stmt_end() bool {
 
 fn (mut c Comp) statement() ! {
 	t := c.cur()
+	if t.kind == .ident && t.s == 'MID$' && c.toks[c.p + 1].kind == .op && c.toks[c.p + 1].s == '(' {
+		c.stmt_mid_assign()!
+		return
+	}
 	if t.kind == .ident {
 		c.assignment()!
 		return
@@ -95,7 +99,78 @@ fn (mut c Comp) statement() ! {
 			c.stmt_on()!
 		}
 		'END' {
-			c.a.jmp(c.end_label)
+			if c.is_kw('IF') {
+				c.next()
+				c.stmt_end_if()!
+			} else if c.is_kw('SELECT') {
+				c.next()
+				c.stmt_end_select()!
+			} else {
+				c.a.jmp(c.end_label)
+			}
+		}
+		'DO' {
+			c.stmt_do()!
+		}
+		'LOOP' {
+			c.stmt_loop()!
+		}
+		'EXIT' {
+			c.stmt_exit()!
+		}
+		'ELSEIF' {
+			c.stmt_elseif()!
+		}
+		'ELSE' {
+			c.stmt_block_else()!
+		}
+		'SELECT' {
+			c.stmt_select()!
+		}
+		'CASE' {
+			c.stmt_case()!
+		}
+		'RESUME' {
+			c.stmt_resume()!
+		}
+		'ERROR' {
+			c.stmt_error()!
+		}
+		'WRITE' {
+			c.stmt_write()!
+		}
+		'ERASE' {
+			c.stmt_erase()!
+		}
+		'GET' {
+			c.stmt_get()!
+		}
+		'PUT' {
+			c.stmt_put()!
+		}
+		'PLAY' {
+			c.call_stmt(rt_play, 's', 1, 0.0)!
+		}
+		'BLOAD' {
+			c.stmt_bload(rt_bload)!
+		}
+		'BLOADP' {
+			c.stmt_bload(rt_bloadp)!
+		}
+		'BSAVE' {
+			c.stmt_bsave(rt_bsave)!
+		}
+		'BSAVEP' {
+			c.stmt_bsave(rt_bsavep)!
+		}
+		'CONST' {
+			c.assignment()!
+		}
+		'RMDIR' {
+			c.call_stmt(rt_rmdir, 's', 1, 0.0)!
+		}
+		'SLEEP' {
+			c.stmt_sleep()!
 		}
 		'STOP' {
 			c.rt_call(rt_stop)
@@ -154,7 +229,7 @@ fn (mut c Comp) statement() ! {
 		'SOUND' {
 			c.call_stmt(rt_sound, 'nn', 2, 0.0)!
 		}
-		'DELAY', 'SLEEP' {
+		'DELAY' {
 			c.call_stmt(rt_delay, 'n', 1, 0.0)!
 		}
 		'RANDOMIZE' {
@@ -346,6 +421,14 @@ fn (mut c Comp) stmt_print() ! {
 		c.expect_op(',')!
 		has_chan = true
 	}
+	if c.is_kw('USING') {
+		c.print_using()!
+		if has_chan {
+			c.rt_call(rt_clr_out)
+		}
+		c.need_reset = true
+		return
+	}
 	mut newline := true
 	for !c.at_stmt_end() {
 		if c.is_op(';') {
@@ -498,6 +581,7 @@ fn (mut c Comp) then_part() ! {
 }
 
 fn (mut c Comp) stmt_if() ! {
+	has_else_pending := false
 	else_l := c.a.new_label()
 	c.cond_jump_if_false(else_l)!
 	if c.is_kw('THEN') {
@@ -514,6 +598,12 @@ fn (mut c Comp) stmt_if() ! {
 		}
 		n := int(c.next().num)
 		c.a.jmp(c.ref_line(n))
+	} else if c.at_eof() && !has_else_pending {
+		c.ifs << IfCtx{
+			else_l: else_l
+			end_l: c.a.new_label()
+		}
+		return
 	} else {
 		c.then_part()!
 	}
@@ -656,6 +746,10 @@ fn (mut c Comp) stmt_gosub() ! {
 }
 
 fn (mut c Comp) stmt_on() ! {
+	if c.is_kw('ERROR') {
+		c.stmt_on_error()!
+		return
+	}
 	t := c.expr()!
 	c.need_num(t)!
 	c.a.cvttsd2si_rax()
@@ -937,16 +1031,11 @@ fn (mut c Comp) stmt_circle() ! {
 	r := c.expr()!
 	c.need_num(r)!
 	c.a.vs_push_xmm0()
-	c.optional_arg(-1.0)!
-	// ignore start/end angles and aspect (accepted, not drawn)
-	for c.is_op(',') {
-		c.next()
-		if !c.is_op(',') {
-			t := c.expr()!
-			c.need_num(t)!
-		}
-	}
-	c.rt_call_stack(rt_circle, [Ty.num, Ty.num, Ty.num, Ty.num])
+	c.optional_arg(-1.0)! // colour
+	c.optional_arg(-1.0)! // start angle
+	c.optional_arg(-1.0)! // end angle
+	c.optional_arg(-1.0)! // aspect ratio
+	c.rt_call_stack(rt_circle, [Ty.num, Ty.num, Ty.num, Ty.num, Ty.num, Ty.num, Ty.num])
 }
 
 fn (mut c Comp) stmt_paint() ! {
