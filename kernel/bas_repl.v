@@ -182,6 +182,7 @@ pub fn basic_main() {
 	kprint('${heap_total() / 1024 / 1024} MiB RAM  ${fat_free_bytes() / 1024} KiB free\n')
 	bc.begin()
 	comp_symbols_reset()
+	serial_mirror = true // from here on, console output is mirrored to COM1 (used by the tests)
 	// optional auto-start
 	if fs_exists('AUTOEXEC.ELF') {
 		run_file('AUTOEXEC.ELF')

@@ -203,7 +203,12 @@ pub fn console_write_bytes(p &u8, n int) {
 	console_flush()
 }
 
+__global serial_mirror = false
+
 pub fn kprint(s string) {
+	if serial_mirror {
+		serial_puts(s)
+	}
 	if console_ready {
 		con.write(s)
 		console_flush()

@@ -29,7 +29,6 @@ fn out_write(s string) {
 		}
 		return
 	}
-	serial_puts(s)
 	kprint(s)
 }
 
