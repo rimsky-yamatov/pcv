@@ -1,0 +1,21 @@
+10 REM SELECT CASE, DO/LOOP, PRINT USING and ON ERROR
+20 ON ERROR GOTO 200
+30 DO
+40 INPUT "A (blank to quit)"; A$
+50 IF A$="" THEN EXIT DO
+60 INPUT "operator (+ - * /)"; O$
+70 INPUT "B"; B
+80 A=VAL(A$)
+90 SELECT CASE O$
+100 CASE "+": R=A+B
+110 CASE "-": R=A-B
+120 CASE "*": R=A*B
+130 CASE "/": R=A/B
+140 CASE ELSE: PRINT "unknown operator": GOTO 300
+150 END SELECT
+160 PRINT USING "Result: #,###,###.###"; R
+170 GOTO 300
+200 PRINT "error"; ERR; "-"; : IF ERR=11 THEN PRINT "division by zero" ELSE PRINT "something else"
+210 RESUME 300
+300 LOOP
+310 PRINT "bye"

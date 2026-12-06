@@ -7,16 +7,40 @@ PC-98 風の 64bit OS。カーネルは **V 言語**、BASIC は **x86-64 機械
 - 永続ファイル: FAT16 (8.3 名、サブディレクトリ、BIOS INT 13h 経由で HDD/USB/SATA に対応)
 - 割り込み: IDT、PIC、100Hz タイマ、PS/2 キーボード・マウス
 - BASIC 標準搭載(起動すると BASIC の `Ok` プロンプト)、GUI デスクトップあり
+- ISO (CD) 起動 + 書き込み可能な永続データディスク (→ [PERSISTENT.md](PERSISTENT.md))
+- テストはすべて C 製 (`make test`)、GitHub Actions で自動ビルド、タグ push でリリース
 
 ## ビルドと実行
 
-必要: `v`(V コンパイラ)、`gcc`(-m64)、`nasm`、`ld`、`python3`、`mtools`、`dosfstools`、`qemu-system-x86_64`
+必要: `v`(V コンパイラ。固定バージョンは `.v-version`)、`gcc`、`nasm`、`ld`、`mtools`、`dosfstools`、`xorriso`、`qemu-system-x86_64`
+(Debian/Ubuntu なら `tools/ci-setup.sh` で依存パッケージと V をまとめて用意できます)
 
-    make            # build/pcv.img (16 MiB ディスクイメージ) を作る
-    make run        # QEMU で起動
+    make              # build/pcv.img (16 MiB の起動ディスクイメージ)
+    make iso          # build/pcv.iso (起動 ISO)
+    make data         # build/pcvdata.img (空の永続データディスク, DATA_MIB=64)
+    make run          # QEMU で起動
+    make run-iso      # ISO + データディスクで起動
+    make test         # C 製テストスイート (BASIC 出力, GUI スモーク, 永続ディスク)
+    make dist         # リリース用成果物を dist/ に作る
     sudo dd if=build/pcv.img of=/dev/sdX bs=1M conv=fsync   # USB メモリ/HDD に書き込み (実機用)
 
 `rootfs/` の中身がディスク(FAT16)に入ります。実機では**レガシー BIOS(CSM)ブート**が必要です。
+
+## テストと CI
+
+テストランナーも補助ツール (`tools/mkimage.c`, `tools/ppm2png.c`, `tests/qtest.c`) もすべて C で、Python 等は不要です。
+
+- `qtest suite`: `tests/bas/*.bas` を AUTOEXEC として起動し、シリアル出力を `*.out` と比較
+- `qtest gui`: GUI を起動し、QEMU モニタでマウス/キーを送って画素値を検証
+- `qtest persist`: データディスク接続で書き込み → 再起動 → 読み戻し (起動ディスク/ISO の両方)
+- `qtest record`: 新しいテストの期待値を記録 (出力は必ず目で確認してからコミットすること)
+- `qtest shot`: 画面を PPM で保存 (`build/tools/ppm2png` で PNG に変換)
+
+GitHub Actions: `.github/workflows/ci.yml` が push / PR ごとにビルドとテストを実行し、
+`.github/workflows/release.yml` が **`v*` タグの push** でビルド・テストし、
+ISO・ディスクイメージ・永続データディスク (raw/qcow2/vhd/vmdk)・`mkimage`・起動スクリプト・SHA256SUMS を GitHub Release に添付します。
+
+    git tag v0.2.0 && git push origin v0.2.0
 
 ## ディスク構成
 
@@ -36,9 +60,15 @@ ELF として読み込んで実行します(VM ではありません)。
 `CHDIR` `MKDIR` `COMPILE "NAME"`(→ `NAME.ELF`) `GUI` `SYSTEM`(再起動)。`NAME.ELF` と入力するとその ELF を実行。
 起動時に `AUTOEXEC.ELF` / `AUTOEXEC.BAS` があれば自動実行します。
 
-文: `LET PRINT INPUT LINE INPUT IF/THEN/ELSE FOR/NEXT WHILE/WEND GOTO GOSUB/RETURN ON..GOTO/GOSUB
-DIM DATA/READ/RESTORE DEF FN SWAP END STOP CLS LOCATE COLOR PSET PRESET LINE(B/BF) CIRCLE PAINT
-BEEP SOUND DELAY RANDOMIZE OPEN/CLOSE (INPUT/OUTPUT/APPEND, PRINT#, INPUT#, LINE INPUT#) OUT CALL`
+文: `LET CONST PRINT PRINT USING WRITE INPUT LINE INPUT`、制御: `IF/THEN/ELSE` (1 行) と
+`IF..THEN` / `ELSEIF` / `ELSE` / `END IF` (ブロック)、`SELECT CASE` (`CASE a, b TO c, IS >= n`, `CASE ELSE`, 文字列可)、
+`FOR/NEXT` `WHILE/WEND` `DO/LOOP [WHILE|UNTIL]` `EXIT FOR|DO|WHILE` `GOTO GOSUB/RETURN ON..GOTO/GOSUB`、
+エラー処理: `ON ERROR GOTO n` `RESUME [NEXT|n]` `ERROR n` と関数 `ERR` `ERL`、
+データ: `DIM ERASE DATA/READ/RESTORE DEF FN SWAP MID$(a$,s,n)=b$`、
+画面: `CLS LOCATE COLOR PSET PRESET LINE(B/BF) CIRCLE(弧・楕円) PAINT GET PUT(PSET/PRESET/XOR/OR/AND)`、
+音: `BEEP SOUND PLAY`(音楽マクロ言語: `CDEFGAB # + - O L T R < > .`)、`DELAY`(ms) `SLEEP`(秒)、
+ファイル: `OPEN/CLOSE`(INPUT/OUTPUT/APPEND, `PRINT#` `INPUT#` `LINE INPUT#` `WRITE#`) `BLOAD/BSAVE`(DEF SEG 相対) `BLOADP/BSAVEP`(物理アドレス)
+`KILL NAME CHDIR MKDIR RMDIR FILES MOUNT`、その他 `OUT CALL RANDOMIZE END STOP`
 
 関数: `ABS INT FIX SGN SQR SIN COS TAN ATN EXP LOG RND LEN ASC VAL INSTR CHR$ LEFT$ RIGHT$ MID$ STR$
 HEX$ OCT$ BIN$ STRING$ SPACE$ UCASE$ LCASE$ LTRIM$ RTRIM$ INKEY$ INPUT$ TIMER DATE$ TIME$ POINT EOF LOF
@@ -53,6 +83,7 @@ POS CSRLIN FRE CINT INP` と `FN名`。数値は倍精度、`%` 変数は整数�
 | `PEEKW(a)` `POKEW a,v` | 2 バイト (DEF SEG 相対) |
 | `PEEKP(a)` `POKEP a,v` | 1 バイト (物理アドレス) |
 | `PEEKPW` `POKEPW` / `PEEKPD` `POKEPD` | 2 / 4 バイト (物理アドレス) |
+| `VARPTR(var)` | 変数スロットの物理アドレス (`PEEKP`/`POKEP` で中身を直接触れる) |
 | `INP(p)` `OUT p,v` | I/O ポート |
 | `CALL addr` | 機械語ルーチンの呼び出し |
 
@@ -77,8 +108,9 @@ Files (開く/フォルダ作成/削除/名前変更, .ELF は全画面実行)�
              gfx console kbd mouse disk fat* fsapi elf  : OS 本体
              bas_*.v x64asm.v rtlib.v                   : BASIC コンパイラとランタイム
              gui_core.v gui_apps.v                      : デスクトップ
-    tools/   mkimage.sh runbas.sh typekeys.py guitest.py shot.sh
-    tests/   bas/*.bas (機能テスト)  hello.asm (手書き ELF)
+    tools/   mkimage.c ppm2png.c ci-setup.sh run-qemu.sh/.bat   (ホスト用ツール、すべて C かシェル)
+    tests/   qtest.c (C 製テストランナー)  bas/*.bas + *.out (期待出力)  hello.asm (手書き ELF)
+    .github/ workflows/ci.yml release.yml
     rootfs/  ディスクに入るファイル (サンプル BASIC など)
 
 ## 制限・未確認事項
@@ -87,4 +119,5 @@ Files (開く/フォルダ作成/削除/名前変更, .ELF は全画面実行)�
   すべてマスクしています。USB の BIOS 実装によってはタイマ割り込みが必要で動かない可能性があります。
 - 表示は VGA ROM フォントのため日本語(漢字・かな)は表示できません。キーボードは US 配列を想定。
 - 文字列のガベージ処理は簡易的(一時領域は文は単位で解放、変数は所有コピー)。
-- `PRINT USING`、`ON ERROR`、`CIRCLE` の弧/楕円、`VIEW` などは未実装です。
+- `VIEW`、`SUB/FUNCTION`、`PRINT USING` の指数書式 (`^^^^`) などは未実装です。
+- GitHub Actions のワークフローはローカルでは実行できないため、ビルド手順 (`tools/ci-setup.sh`, `make test`, `make dist`) のみ手元で検証しています。

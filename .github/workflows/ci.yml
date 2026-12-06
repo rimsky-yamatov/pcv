@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Cache V compiler
+        uses: actions/cache@v4
+        with:
+          path: ~/v
+          key: v-${{ hashFiles('.v-version') }}
+
+      - name: Install dependencies and build V
+        run: tools/ci-setup.sh
+
+      - name: Build disk image and ISO
+        run: make V=$HOME/v/v all iso data
+
+      - name: Test (BASIC programs, GUI smoke test, persistent disk)
+        run: make V=$HOME/v/v test
+
+      - name: Upload images
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcv-images
+          path: |
+            build/pcv.img
+            build/pcv.iso
+            build/pcvdata.img
