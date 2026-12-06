@@ -1,5 +1,5 @@
 ; PC-V stage2 loader.
-; Runs in real mode at 0000:8000. Enables A20, loads the kernel to 0x10000,
+; Runs in real mode at 0000:8000. Enables A20, loads the kernel to 0x100000 (1 MiB),
 ; reads the memory map, copies the BIOS font, sets a VBE graphics mode,
 ; then enters 32-bit protected mode and jumps to the kernel.
 ; The BIOS thunk (bios_call) stays resident at its address in BOOTINFO.
@@ -53,12 +53,15 @@ start:
     mov cr0, eax
     jmp 0x08:pm_entry
 
+; The kernel is read in 16 KiB pieces into a low bounce buffer and copied above
+; 1 MiB with INT 15h AH=87h (works from real mode, A20 is already on).
 load_kernel:
-    mov edx, [kernel_sectors]
-    mov ax, KERNEL_SEG
-    mov es, ax
-    mov eax, KERNEL_LBA
+    mov eax, [kernel_sectors]
+    mov [k_left], eax
+    mov dword [k_lba], KERNEL_LBA
+    mov dword [k_dest], KERNEL_ADDR
 .loop:
+    mov edx, [k_left]
     test edx, edx
     jz .done
     mov ecx, 32
@@ -66,23 +69,54 @@ load_kernel:
     jae .go
     mov ecx, edx
 .go:
-    push ecx
-    push edx
-    xor bx, bx
-    call read_sectors
-    pop edx
-    pop ecx
-    add eax, ecx
-    sub edx, ecx
-    shl ecx, 5                      ; sectors -> paragraphs (512/16)
-    mov bx, es
-    add bx, cx
+    mov [k_chunk], ecx
+    mov eax, [k_lba]
+    mov bx, BOUNCE_SEG
     mov es, bx
+    xor bx, bx
+    call read_sectors               ; eax = LBA, cx = count, es:bx = buffer
+    xor ax, ax
+    mov es, ax
+    mov eax, BOUNCE_ADDR
+    mov bx, 0x10
+    call set_desc                   ; source descriptor
+    mov eax, [k_dest]
+    mov bx, 0x18
+    call set_desc                   ; destination descriptor
+    mov ecx, [k_chunk]
+    shl ecx, 8                      ; sectors -> 16-bit words
+    mov si, xmm_gdt
+    mov ah, 0x87
+    int 0x15
+    jc disk_fail
+    mov ecx, [k_chunk]
+    add [k_lba], ecx
+    sub [k_left], ecx
+    shl ecx, 9
+    add [k_dest], ecx
     jmp .loop
 .done:
     xor ax, ax
     mov es, ax
     ret
+
+; eax = linear base, bx = descriptor offset inside xmm_gdt
+set_desc:
+    mov word [xmm_gdt + bx], 0xFFFF
+    mov [xmm_gdt + bx + 2], ax
+    shr eax, 16
+    mov [xmm_gdt + bx + 4], al
+    mov byte [xmm_gdt + bx + 5], 0x93
+    mov byte [xmm_gdt + bx + 6], 0
+    mov [xmm_gdt + bx + 7], ah
+    ret
+
+k_left:  dd 0
+k_lba:   dd 0
+k_dest:  dd 0
+k_chunk: dd 0
+align 8
+xmm_gdt: times 48 db 0
 
 puts:
     lodsb

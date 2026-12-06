@@ -1,4 +1,4 @@
-; PC-V kernel entry point (x86-64). Loaded at 0x10000 by stage2 in long mode
+; PC-V kernel entry point (x86-64). Loaded at 0x100000 by stage2 in long mode
 ; with an identity-mapped 4 GiB address space; eax = 'PCV1', ebx = BOOTINFO.
 %include "../boot/config.inc"
 [bits 64]

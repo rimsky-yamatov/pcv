@@ -1,8 +1,8 @@
-/* PC-V kernel linker script: flat binary loaded at 0x10000 */
+/* PC-V kernel linker script: flat binary loaded at 0x100000 (1 MiB) */
 ENTRY(_start)
 SECTIONS
 {
-    . = 0x10000;
+    . = 0x100000;
     .text : {
         *(.text.entry)
         *(.text .text.*)
@@ -19,7 +19,7 @@ SECTIONS
         __bss_end = .;
     }
     __kernel_end = .;
-    /* 0xA0000 and up is the VGA window: kernel image + bss must stay below it */
-    ASSERT(__kernel_end <= 0x9F000, "kernel image too large: must end below 0x9F000")
+    /* 0x200000 and up holds the kernel stack, page tables, runtime area and programs */
+    ASSERT(__kernel_end <= 0x1F0000, "kernel image + bss too large: must end below 0x1F0000")
     /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.note.gnu.property) }
 }

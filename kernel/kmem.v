@@ -1,9 +1,8 @@
 // Fixed physical memory layout (identity mapped, long mode).
 //
-//   0x000010000  kernel image          (loaded by stage2)
-//   0x0001C0000..0x200000  kernel stack (grows down from 0x200000)
+//   0x000100000  kernel image + bss    (loaded by stage2 via INT 15h/87h, up to 0x1F0000)
+//   0x000200000..0x2F0000  kernel stack (grows down from 0x2F0000)
 //   0x0002F0000  long-mode page tables
-//   0x000100000  free
 //   0x000300000  runtime function table for compiled programs
 //   0x000301000  program control page (poll flag, current line, ...)
 //   0x000302000  BASIC variable slots (8 bytes each)

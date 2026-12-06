@@ -3,9 +3,10 @@
 %define STAGE2_LBA      1
 %define STAGE2_SECTORS  32
 %define KERNEL_LBA      64
-%define KERNEL_SEG      0x1000          ; kernel is loaded at 0x10000
-%define KERNEL_ADDR     0x10000
-%define KERNEL_STACK    0x200000        ; stack grows down from here (256 KiB+ free below)
+%define KERNEL_ADDR     0x100000        ; kernel image lives at 1 MiB (up to 0x1FFFFF)
+%define BOUNCE_SEG      0x2000          ; real-mode bounce buffer (0x20000, 16 KiB)
+%define BOUNCE_ADDR     0x20000
+%define KERNEL_STACK    0x2F0000        ; stack grows down from here (0x200000-0x2EFFFF)
 
 %define BOOTINFO        0x0500          ; boot information block
 %define E820_BUF        0x0600          ; up to 64 entries * 24 bytes

@@ -18,7 +18,7 @@
 #define SECTOR 512
 #define PART_START 2048
 #define KERNEL_LBA 64
-#define KERNEL_MAX_SECTORS 896
+#define KERNEL_MAX_SECTORS (PART_START - KERNEL_LBA)
 #define STAGE2_LBA 1
 
 static void die(const char *msg, const char *arg)
@@ -124,7 +124,7 @@ static int cmd_boot(int argc, char **argv)
         die("mbr.bin must be exactly 512 bytes", NULL);
     uint32_t ksec = (uint32_t)((k_len + SECTOR - 1) / SECTOR);
     if (ksec > KERNEL_MAX_SECTORS)
-        die("kernel too large (max 896 sectors)", NULL);
+        die("kernel too large (it must fit between LBA 64 and the FAT partition)", NULL);
     if (s2_len < 8 || s2_len > 32 * SECTOR)
         die("stage2.bin has an unexpected size", NULL);
 
