@@ -5,3 +5,5 @@ build/
 *.elf
 *.bin
 !tests/*.bin
+kernel/version_gen.v
+dist/

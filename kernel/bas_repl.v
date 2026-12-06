@@ -1,7 +1,6 @@
 // The BASIC environment: direct mode, program entry, RUN / COMPILE.
 // This is what PC-V boots into (like N88-BASIC on a PC-98).
 
-const banner = 'PC-V BASIC Ver 1.0  (native x86-64 compiler)'
 
 fn str_upper(s string) string {
 	mut o := []u8{}
@@ -178,7 +177,7 @@ fn direct_line(line string) {
 }
 
 pub fn basic_main() {
-	kprint('${banner}\n')
+	kprint('PC-V ${pcv_version}  BASIC (native x86-64 compiler)\n')
 	kprint('${heap_total() / 1024 / 1024} MiB RAM  ${fat_free_bytes() / 1024} KiB free\n')
 	if fs.ok {
 		kprint('${fat_describe()}\n')
