@@ -385,7 +385,7 @@ static int cmd_suite(const char *boot, const char *dir)
             int st;
             wait(&st);
             running--;
-            if (WIFEXITED(st) && WEXITSTATUS(st) != 0)
+            if (!WIFEXITED(st) || WEXITSTATUS(st) != 0)
                 failed++;
         }
         pid_t pid = fork();
@@ -401,7 +401,7 @@ static int cmd_suite(const char *boot, const char *dir)
         int st;
         wait(&st);
         running--;
-        if (WIFEXITED(st) && WEXITSTATUS(st) != 0)
+        if (!WIFEXITED(st) || WEXITSTATUS(st) != 0)
             failed++;
     }
     printf("\n%d tests, %d failed\n", n, failed);
@@ -531,6 +531,8 @@ static int cmd_persist(const char *boot, const char *data)
 
 int main(int argc, char **argv)
 {
+    /* if QEMU dies early, writing to its monitor must not kill the test */
+    signal(SIGPIPE, SIG_IGN);
     if (argc >= 4 && strcmp(argv[1], "suite") == 0)
         return cmd_suite(argv[2], argv[3]);
     if (argc >= 5 && strcmp(argv[1], "record") == 0)
