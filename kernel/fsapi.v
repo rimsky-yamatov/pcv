@@ -139,9 +139,6 @@ pub fn fs_write_file(path string, data []u8) bool {
 		if old.is_dir() {
 			return false
 		}
-		if old.cluster >= 2 {
-			free_chain(old.cluster)
-		}
 	} else {
 		slot = d.alloc_entry()
 		if slot < 0 {
@@ -161,7 +158,15 @@ pub fn fs_write_file(path string, data []u8) bool {
 			tmp[j] = if p < data.len { data[p] } else { u8(0) }
 		}
 		if !write_cluster(c, tmp, 0) {
+			free_chain(chain[0])
 			return false
+		}
+	}
+	// release the old data only after the new data is safely written
+	if idx >= 0 {
+		old := dirent_at(d, idx)
+		if old.cluster >= 2 {
+			free_chain(old.cluster)
 		}
 	}
 	first := if chain.len > 0 { chain[0] } else { u16(0) }
@@ -256,6 +261,16 @@ pub fn fs_rename(old_path string, new_path string) bool {
 		}
 		return od.flush_entry(oidx)
 	}
+	if e.is_dir() {
+		// a directory must not be moved inside itself
+		abs, parts := split_path(new_path)
+		for i in 1 .. parts.len {
+			c := walk(abs, parts[..i]) or { return false }
+			if c == e.cluster {
+				return false
+			}
+		}
+	}
 	mut nd := dir_load(np) or { return false }
 	if find_entry(nd, nl) >= 0 {
 		return false
@@ -269,7 +284,19 @@ pub fn fs_rename(old_path string, new_path string) bool {
 		return false
 	}
 	od.buf[oidx * 32] = 0xE5
-	return od.flush_entry(oidx)
+	if !od.flush_entry(oidx) {
+		return false
+	}
+	if e.is_dir() {
+		// point ".." at the new parent
+		mut sub := dir_load(e.cluster) or { return false }
+		dotdot := to_83('..') or { return false }
+		set_entry(mut sub, 1, dotdot, attr_dir, np, 0)
+		if !sub.flush_entry(1) {
+			return false
+		}
+	}
+	return fat_flush()
 }
 
 pub fn fs_chdir(path string) bool {
