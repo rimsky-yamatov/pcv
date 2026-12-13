@@ -149,6 +149,7 @@ fn direct_line(line string) bool {
 	}
 	// don't let the output mix with old screen contents
 	con.clear_below()
+	console_flush() // present now, so it can't overwrite what the program draws directly
 	run_command(t)
 	return true
 }
