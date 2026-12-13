@@ -305,6 +305,7 @@ fn rtf_line_input(prompt u64) u64 {
 }
 
 fn rtf_inkey() u64 {
+	present() // games poll the keyboard once per frame
 	k := kbd_getc()
 	if k < 0 {
 		return 0

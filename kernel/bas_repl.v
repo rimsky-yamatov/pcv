@@ -206,6 +206,7 @@ pub fn basic_main() {
 			kprint('Ok\n')
 		}
 		console_flush()
+		con.cur_vis = true // a program may have hidden it
 		ok = direct_line(screen_edit())
 	}
 }

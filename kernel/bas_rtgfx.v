@@ -25,7 +25,11 @@ fn rtf_locate(x f64, y f64, z f64) {
 	}
 	nx := if x >= 0 { int(x) } else { con.cx }
 	ny := if y >= 0 { int(y) } else { con.cy }
+	con.hide_cursor()
 	con.locate(nx, ny)
+	if z >= 0 {
+		con.cur_vis = z != 0
+	}
 }
 
 fn rtf_color(f f64, b f64) {
@@ -210,6 +214,7 @@ fn rtf_sound(freq f64, dur f64) {
 }
 
 fn rtf_delay(ms f64) {
+	present() // show what has been drawn before waiting
 	if ms > 0 {
 		sleep_ms(u32(ms))
 	}
