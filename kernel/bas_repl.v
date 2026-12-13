@@ -137,15 +137,23 @@ pub fn reboot() {
 }
 
 // Execute one line typed at the prompt.
-fn direct_line(line string) {
+// Returns true when "Ok" should be printed afterwards.
+fn direct_line(line string) bool {
 	t := trim_sp(line)
-	if t.len == 0 {
-		return
+	if t.len == 0 || t == 'Ok' {
+		return false
 	}
 	if t[0] >= `0` && t[0] <= `9` {
 		prog_add_text(t)
-		return
+		return false
 	}
+	// don't let the output mix with old screen contents
+	con.clear_below()
+	run_command(t)
+	return true
+}
+
+fn run_command(t string) {
 	u := str_upper(t)
 	if u == 'RUN' {
 		run_program()
@@ -191,11 +199,12 @@ pub fn basic_main() {
 	} else if fs_exists('AUTOEXEC.BAS') {
 		run_file('AUTOEXEC.BAS')
 	}
+	mut ok := true
 	for {
-		kprint('Ok\n')
+		if ok {
+			kprint('Ok\n')
+		}
 		console_flush()
-		kbd_flush()
-		line := read_line()
-		direct_line(line)
+		ok = direct_line(screen_edit())
 	}
 }

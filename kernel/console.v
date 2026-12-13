@@ -15,12 +15,14 @@ pub mut:
 	py        int
 	cur_shown bool
 	cur_vis   bool = true
+	wrapped   []bool // row continues the line above (auto wrap)
 }
 
 pub fn new_textbuf(cols int, rows int) &TextBuf {
 	mut t := &TextBuf{
 		cols: cols
 		rows: rows
+		wrapped: []bool{len: rows}
 	}
 	n := cols * rows
 	t.cells = unsafe { &u16(heap_alloc(u64(n * 2))) }
@@ -39,6 +41,9 @@ pub fn (mut t TextBuf) clear() {
 		unsafe {
 			t.cells[i] = a | 0x20
 		}
+	}
+	for y in 0 .. t.rows {
+		t.wrapped[y] = false
 	}
 	t.cx = 0
 	t.cy = 0
@@ -91,6 +96,10 @@ pub fn (mut t TextBuf) scroll_up() {
 			t.cells[(t.rows - 1) * cols + x] = a
 		}
 	}
+	for y in 0 .. t.rows - 1 {
+		t.wrapped[y] = t.wrapped[y + 1]
+	}
+	t.wrapped[t.rows - 1] = false
 	if t.screen {
 		t.draw_all()
 	}
@@ -102,6 +111,9 @@ pub fn (mut t TextBuf) putc(c u8) {
 		`\n` {
 			t.cx = 0
 			t.cy++
+			if t.cy < t.rows {
+				t.wrapped[t.cy] = false
+			}
 		}
 		`\r` {
 			t.cx = 0
@@ -120,13 +132,18 @@ pub fn (mut t TextBuf) putc(c u8) {
 		}
 		7 {} // bell
 		else {
+			mut wrap := false
 			if t.cx >= t.cols {
+				wrap = true
 				t.cx = 0
 				t.cy++
 			}
 			if t.cy >= t.rows {
 				t.scroll_up()
 				t.cy = t.rows - 1
+			}
+			if t.cx == 0 {
+				t.wrapped[t.cy] = wrap
 			}
 			unsafe {
 				t.cells[t.cy * t.cols + t.cx] = t.attr() | u16(c)
@@ -173,6 +190,21 @@ pub fn (mut t TextBuf) clear_eol() {
 			t.cells[t.cy * t.cols + x] = a
 		}
 		t.draw_cell(x, t.cy)
+	}
+}
+
+// Blank the cursor row and everything below it.
+pub fn (mut t TextBuf) clear_below() {
+	t.hide_cursor()
+	a := t.attr() | 0x20
+	for y in t.cy .. t.rows {
+		for x in 0 .. t.cols {
+			unsafe {
+				t.cells[y * t.cols + x] = a
+			}
+			t.draw_cell(x, y)
+		}
+		t.wrapped[y] = false
 	}
 }
 

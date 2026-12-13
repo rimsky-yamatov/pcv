@@ -99,6 +99,7 @@ run-iso: $(BUILD)/pcv.iso $(BUILD)/pcvdata.img
 test: $(BUILD)/pcv.img $(BUILD)/pcv.iso $(TOOLS)
 	$(BUILD)/tools/mkimage data $(BUILD)/test-data.img 32
 	$(BUILD)/tools/qtest suite $(BUILD)/pcv.img tests/bas
+	$(BUILD)/tools/qtest edit $(BUILD)/pcv.img
 	$(BUILD)/tools/qtest gui $(BUILD)/pcv.img
 	$(BUILD)/tools/qtest persist $(BUILD)/pcv.img $(BUILD)/test-data.img
 	$(BUILD)/tools/mkimage data $(BUILD)/test-data.img 32

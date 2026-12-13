@@ -4,6 +4,7 @@
  *   qtest suite <boot.img> <dir>            run the .bas files in <dir>, compare with .out files
  *   qtest record <boot.img> <prog.bas> <out> run one program and store its output as expected
  *   qtest shot  <boot.img> <out.ppm> <secs> [type:TEXT ...]
+ *   qtest edit  <boot.img>                  BASIC screen editor test
  *   qtest gui   <boot.img>                  desktop smoke test (pixel checks)
  *   qtest persist <boot.img|boot.iso> <data.img>   data disk survives reboots
  */
@@ -464,6 +465,38 @@ static int cmd_gui(const char *boot)
     return bad ? 1 : 0;
 }
 
+/* Screen editor: numbered lines print no "Ok", and a LISTed line can be edited
+ * in place with the cursor keys. */
+static int cmd_edit(const char *boot)
+{
+    struct vm vm;
+    vm_start(&vm, boot, NULL);
+    int bad = !wait_serial_end(&vm, "Ok\n", 40.0);
+    type_text(&vm, "10 PRINT \"AB\"", 1);
+    type_text(&vm, "LIST", 1);
+    msleep(1500);
+    const char *keys[] = {"up", "up", "home"};
+    for (int i = 0; i < 3; i++) {
+        mon(&vm, "sendkey %s", keys[i]);
+        msleep(150);
+    }
+    for (int i = 0; i < 10; i++) {
+        mon(&vm, "sendkey right");
+        msleep(100);
+    }
+    type_text(&vm, "X", 1);
+    type_text(&vm, "RUN", 1);
+    const char *want = "Ok\n10 PRINT \"AB\"\nLIST\n10 PRINT \"AB\"\nOk\n10 PRINT \"XB\"\nRUN\nXB\nOk\n";
+    bad += !wait_serial_end(&vm, "XB\nOk\n", 20.0);
+    char *got = serial_text(&vm);
+    vm_stop(&vm);
+    bad += strcmp(got, want) != 0;
+    report(!bad, "screen editor (no Ok after program lines, in-place edit)", bad ? got : NULL);
+    free(got);
+    unlink(vm.serial);
+    return bad ? 1 : 0;
+}
+
 static int file_has(const char *img, const char *name, const char *want)
 {
     char cmd[1024], out[256] = "";
@@ -539,6 +572,8 @@ int main(int argc, char **argv)
         return cmd_record(argv[2], argv[3], argv[4]);
     if (argc >= 5 && strcmp(argv[1], "shot") == 0)
         return cmd_shot(argc, argv);
+    if (argc >= 3 && strcmp(argv[1], "edit") == 0)
+        return cmd_edit(argv[2]);
     if (argc >= 3 && strcmp(argv[1], "gui") == 0)
         return cmd_gui(argv[2]);
     if (argc >= 4 && strcmp(argv[1], "persist") == 0)
