@@ -24,7 +24,7 @@ PC-98 風の 64bit OS。カーネルは **V 言語**、BASIC は **x86-64 機械
     make dist         # リリース用成果物を dist/ に作る
     sudo dd if=build/pcv.img of=/dev/sdX bs=1M conv=fsync   # USB メモリ/HDD に書き込み (実機用)
 
-`rootfs/` の中身がディスク(FAT16)に入ります。実機では**レガシー BIOS(CSM)ブート**が必要です。
+`rootfs/` の中身がディスク(FAT16)に入ります (`/HOME` `/DOCS` `/SAMPLES`。例: `LOAD "SAMPLES/DEMO.BAS"`)。実機では**レガシー BIOS(CSM)ブート**が必要です。
 
 ## テストと CI
 
@@ -52,6 +52,10 @@ ISO・ディスクイメージ・永続データディスク (raw/qcow2/vhd/vmdk
 | 2048- | FAT16 データ領域 (パーティション 1) |
 
 ## BASIC (PC-V BASIC)
+
+**スクリーンエディタ** (N88-BASIC 風): 矢印キーで画面のどこへでも移動し、Enter でカーソルのある行を入力します。
+`LIST` した行を直接書き換えられます。既定は上書き、`INS` で挿入に切り替え。`Home`/`End` 行頭/行末、
+`ESC` 行消去、`Ctrl+L` 画面消去。行番号付きの行を入力したときは `Ok` を表示しません。
 
 行番号付きプログラム + ダイレクトモード。`RUN` すると全体を **x86-64 機械語にコンパイル**し、
 ELF として読み込んで実行します(VM ではありません)。
@@ -98,7 +102,8 @@ POS CSRLIN FRE CINT INP` と `FN名`。数値は倍精度、`%` 変数は整数�
 ## GUI (`GUI` コマンド / デスクトップのアイコン)
 
 ウィンドウ、タスクバー、スタートメニュー、マウスカーソル。アプリ: Notepad (Ctrl+S 保存, F5 で .BAS 実行)、
-Files (開く/フォルダ作成/削除/名前変更, .ELF は全画面実行)、Paint (BMP 保存/読み込み)、Calculator、Clock、System Info。
+Files (開く/フォルダ・ファイル作成/コピー/切り取り/貼り付け/削除/名前変更, .ELF は全画面実行),
+Terminal (`help` でコマンド一覧: ls cd pwd cat mkdir rmdir touch rm cp mv echo edit run など、Tab 補完)、Paint (BMP 保存/読み込み)、Calculator、Clock、System Info。
 `BASIC` アイコン / メニューで BASIC コンソールに戻ります。
 
 ## 構成
