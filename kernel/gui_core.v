@@ -21,6 +21,7 @@ pub enum AppKind {
 	calc
 	clock
 	info
+	terminal
 }
 
 pub struct Window {
@@ -46,6 +47,9 @@ pub mut:
 	scroll     int
 	last_click u32
 	msg        string
+	// terminal
+	hist []string
+	hpos int
 	// paint
 	canvas  &u32 = unsafe { nil }
 	cw      int
@@ -204,6 +208,9 @@ pub fn open_window(kind AppKind, arg string) {
 			w.title = 'Files'
 			w.w = 400
 			w.h = 320
+			if arg != '' {
+				w.path = arg
+			}
 			files_refresh(mut w)
 		}
 		.paint {
@@ -231,6 +238,12 @@ pub fn open_window(kind AppKind, arg string) {
 			w.w = 360
 			w.h = 200
 		}
+		.terminal {
+			w.title = 'Terminal'
+			w.w = 488
+			w.h = 328
+			term_init(mut w)
+		}
 	}
 	if w.x + w.w > scr_w {
 		w.x = scr_w - w.w - 4
@@ -249,8 +262,8 @@ pub fn open_window(kind AppKind, arg string) {
 }
 
 // ---- drawing ----
-const icon_names = ['BASIC', 'Files', 'Notepad', 'Paint', 'Calc', 'Clock']
-const icon_cols = [u32(0x0000AA), 0xFFFF55, 0xFFFFFF, 0xFF5555, 0x55FF55, 0x55FFFF]
+const icon_names = ['BASIC', 'Files', 'Notepad', 'Paint', 'Calc', 'Clock', 'Terminal']
+const icon_cols = [u32(0x0000AA), 0xFFFF55, 0xFFFFFF, 0xFF5555, 0x55FF55, 0x55FFFF, 0x202020]
 
 fn icon_pos(i int) (int, int) {
 	return 16, 16 + i * 64
@@ -286,6 +299,7 @@ fn draw_window(i int) {
 		.calc { calc_draw(w) }
 		.clock { clock_draw(w) }
 		.info { info_draw(w) }
+		.terminal { term_draw(w, active) }
 	}
 }
 
@@ -308,7 +322,7 @@ fn draw_taskbar() {
 	draw_text(scr_w - 54, y + 6, ts, col_text, col_face, false)
 }
 
-const menu_items = ['Notepad', 'Files', 'Paint', 'Calculator', 'Clock', 'System Info', 'BASIC console',
+const menu_items = ['Notepad', 'Files', 'Paint', 'Calculator', 'Clock', 'System Info', 'Terminal', 'BASIC console',
 	'Restart']
 
 fn menu_rect() (int, int, int, int) {
@@ -417,8 +431,9 @@ fn menu_click(idx int) {
 		3 { open_window(.calc, '') }
 		4 { open_window(.clock, '') }
 		5 { open_window(.info, '') }
-		6 { gui_quit = true }
-		7 { reboot() }
+		6 { open_window(.terminal, '') }
+		7 { gui_quit = true }
+		8 { reboot() }
 		else {}
 	}
 }
@@ -431,6 +446,7 @@ fn icon_click(i int) {
 		3 { open_window(.paint, '') }
 		4 { open_window(.calc, '') }
 		5 { open_window(.clock, '') }
+		6 { open_window(.terminal, '') }
 		else {}
 	}
 }

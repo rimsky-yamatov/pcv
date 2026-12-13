@@ -262,8 +262,53 @@ fn notepad_click(mut w Window, px int, py int) {
 }
 
 // ================= Files =================
+__global clip_path string
+__global clip_cut bool
+
+// ".." first, then directories, then files; each group by name.
+fn sorted_entries(path string) []DirEnt {
+	list := fs_list(path) or { []DirEnt{} }
+	mut out := []DirEnt{}
+	for e in list {
+		if e.name == '.' {
+			continue
+		}
+		mut at := 0
+		for at < out.len && !entry_before(e, out[at]) {
+			at++
+		}
+		out.insert(at, e)
+	}
+	return out
+}
+
+fn entry_before(a DirEnt, b DirEnt) bool {
+	if a.name == '..' || b.name == '..' {
+		return a.name == '..'
+	}
+	if a.is_dir() != b.is_dir() {
+		return a.is_dir()
+	}
+	return a.name < b.name
+}
+
+fn refresh_all_files() {
+	for i in 0 .. wins.len {
+		mut w := unsafe { &wins[i] }
+		if w.kind == .files {
+			if !is_directory(w.path) {
+				w.path = '/'
+			}
+			files_refresh(mut w)
+		}
+	}
+}
+
 fn files_refresh(mut w Window) {
-	w.ents = fs_list(w.path) or { []DirEnt{} }
+	w.ents = sorted_entries(w.path)
+	if w.scroll >= w.ents.len {
+		w.scroll = 0
+	}
 	if w.sel >= w.ents.len {
 		w.sel = w.ents.len - 1
 	}
@@ -280,10 +325,13 @@ fn files_draw(w &Window) {
 	cx := content_x(w)
 	cy := content_y(w)
 	label(cx + 6, cy + 4, clip_text(w.path, (content_w(w) - 12) / 8))
-	button(cx + 4, cy + 24, 40, 20, 'Up', false)
-	button(cx + 48, cy + 24, 40, 20, 'New', false)
-	button(cx + 92, cy + 24, 40, 20, 'Del', false)
-	button(cx + 136, cy + 24, 48, 20, 'Ren', false)
+	mut bx := cx + 4
+	for i, name in file_buttons {
+		bw := name.len * 8 + 10
+		button(bx, cy + 24, bw, 20, name, false)
+		bx += bw + 2
+		_ = i
+	}
 	ly := cy + 50
 	rows := files_rows(w)
 	fill_rect(cx + 2, ly, content_w(w) - 4, rows * 16 + 4, col_light)
@@ -338,36 +386,95 @@ fn files_open(mut w Window, idx int) {
 	}
 }
 
+const file_buttons = ['Up', '+Dir', '+File', 'Copy', 'Cut', 'Paste', 'Del', 'Ren', 'Term']
+
+fn files_selected(w &Window) string {
+	if w.sel < 0 || w.sel >= w.ents.len || w.ents[w.sel].name == '..' {
+		return ''
+	}
+	return join_path(w.path, w.ents[w.sel].name)
+}
+
+fn files_button(mut w Window, b int) {
+	sel := files_selected(w)
+	match b {
+		0 {
+			w.path = parent_path(w.path)
+			w.sel = 0
+			w.scroll = 0
+			files_refresh(mut w)
+		}
+		1, 2 {
+			dlg = Dialog{
+				active: true
+				prompt: if b == 1 { 'New folder name:' } else { 'New file name:' }
+				purpose: if b == 1 { 2 } else { 5 }
+			}
+		}
+		3, 4 {
+			if sel != '' {
+				clip_path = sel
+				clip_cut = b == 4
+				w.msg = '${if clip_cut { 'Cut' } else { 'Copied' }} ${base_name(sel)}'
+			}
+		}
+		5 {
+			files_paste(mut w)
+		}
+		6 {
+			files_delete(mut w)
+		}
+		7 {
+			if sel != '' {
+				dlg = Dialog{
+					active: true
+					prompt: 'Rename to:'
+					text: base_name(sel)
+					purpose: 4
+				}
+			}
+		}
+		8 {
+			path := w.path
+			open_window(.terminal, '')
+			wins[wins.len - 1].path = path
+		}
+		else {}
+	}
+}
+
+fn files_paste(mut w Window) {
+	if clip_path == '' {
+		w.msg = 'Nothing to paste'
+		return
+	}
+	dst := join_path(w.path, base_name(clip_path))
+	if fs_exists(dst) {
+		w.msg = 'Already exists'
+	} else if clip_cut {
+		if fs_rename(clip_path, dst) {
+			clip_path = ''
+			w.msg = 'Moved'
+		} else {
+			w.msg = 'Cannot move'
+		}
+	} else {
+		w.msg = if copy_path(clip_path, dst, 0) { 'Pasted' } else { 'Cannot copy' }
+	}
+	refresh_all_files()
+}
+
 fn files_click(mut w Window, px int, py int) {
 	cx := content_x(w)
 	cy := content_y(w)
-	if in_rect(px, py, cx + 4, cy + 24, 40, 20) {
-		w.path = parent_path(w.path)
-		w.sel = 0
-		w.scroll = 0
-		files_refresh(mut w)
-		return
-	}
-	if in_rect(px, py, cx + 48, cy + 24, 40, 20) {
-		dlg = Dialog{
-			active: true
-			prompt: 'New folder name:'
-			purpose: 2
+	mut bx := cx + 4
+	for i, name in file_buttons {
+		bw := name.len * 8 + 10
+		if in_rect(px, py, bx, cy + 24, bw, 20) {
+			files_button(mut w, i)
+			return
 		}
-		return
-	}
-	if in_rect(px, py, cx + 92, cy + 24, 40, 20) {
-		files_delete(mut w)
-		return
-	}
-	if in_rect(px, py, cx + 136, cy + 24, 48, 20) && w.sel < w.ents.len {
-		dlg = Dialog{
-			active: true
-			prompt: 'Rename to:'
-			text: w.ents[w.sel].name
-			purpose: 4
-		}
-		return
+		bx += bw + 2
 	}
 	ly := cy + 50
 	rows := files_rows(w)
@@ -848,6 +955,12 @@ fn info_draw(w &Window) {
 
 // ================= dispatch =================
 fn app_key(i int, k int) {
+	if wins[i].kind == .terminal {
+		// may open or close windows, so no window pointer is kept here
+		term_key(i, k)
+		gui_dirty = true
+		return
+	}
 	mut w := unsafe { &wins[i] }
 	match w.kind {
 		.notepad {
@@ -929,6 +1042,11 @@ fn dialog_accept() {
 		3 {
 			name := if text.contains('.') { text } else { text + '.BMP' }
 			w.title = if paint_save(mut w, name) { 'Paint - ${name}' } else { 'Paint - SAVE FAILED' }
+		}
+		5 {
+			p := join_path(w.path, text)
+			w.msg = if !fs_exists(p) && fs_write_file(p, []u8{}) { 'Created ${text}' } else { 'Cannot create' }
+			files_refresh(mut w)
 		}
 		4 {
 			if w.sel < w.ents.len {
