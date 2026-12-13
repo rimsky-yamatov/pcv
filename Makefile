@@ -14,10 +14,13 @@ QEMU     ?= qemu-system-x86_64
 DATA_MIB ?= 64
 
 BUILD    := build
-LIBGCC   := $(shell $(CC) -m64 -print-libgcc-file-name)
+# Always target baseline x86-64. Some distro compilers default to x86-64-v3 and
+# would emit AVX: the kernel then dies with #UD before the IDT is set up.
+ARCH     := -march=x86-64 -mtune=generic
+LIBGCC   := $(shell $(CC) -m64 $(ARCH) -print-libgcc-file-name)
 VERSION  := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
-CFLAGS   := -m64 -mcmodel=small -ffreestanding -fno-pic -fno-pie -mno-red-zone \
+CFLAGS   := -m64 $(ARCH) -mcmodel=small -ffreestanding -fno-pic -fno-pie -mno-red-zone \
             -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables \
             -fno-tree-loop-distribute-patterns -O2 -w -nostdlib \
             -D_Thread_local= -Dthread_local= -include kernel/ksupport.h
@@ -63,11 +66,11 @@ $(BUILD)/kernel.bin: $(BUILD)/kernel.elf
 
 # ---- host tools (plain C, no scripting languages) ----
 $(BUILD)/tools/mkimage: tools/mkimage.c | $(BUILD)
-	$(HOSTCC) -O2 -Wall -Wextra -o $@ $<
+	$(HOSTCC) $(ARCH) -O2 -Wall -Wextra -o $@ $<
 $(BUILD)/tools/ppm2png: tools/ppm2png.c | $(BUILD)
-	$(HOSTCC) -O2 -Wall -Wextra -o $@ $<
+	$(HOSTCC) $(ARCH) -O2 -Wall -Wextra -o $@ $<
 $(BUILD)/tools/qtest: tests/qtest.c | $(BUILD)
-	$(HOSTCC) -O2 -Wall -Wextra -o $@ $<
+	$(HOSTCC) $(ARCH) -O2 -Wall -Wextra -o $@ $<
 tools: $(TOOLS)
 
 $(BUILD)/pcv.img: $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin $(BUILD)/tools/mkimage $(shell find rootfs -type f)
