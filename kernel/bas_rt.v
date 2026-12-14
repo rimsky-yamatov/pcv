@@ -531,72 +531,75 @@ fn rtf_dim(id u64, kind u64, d1 f64, d2 f64, d3 f64) {
 	}
 }
 
-fn arr_index(id int, is_str bool, idx []f64) int {
+// No allocation in here: it runs on every element access, and the kernel has
+// no garbage collector.
+fn arr_index(id int, is_str bool, n int, i f64, j f64, k f64) int {
 	arr_ensure(id)
 	if arrs[id].dims.len == 0 {
 		// auto-dimension like classic BASIC: 0..10 per dimension
-		mut ds := []f64{}
-		for _ in 0 .. idx.len {
-			ds << 10.0
-		}
-		for ds.len < 3 {
-			ds << -1.0
-		}
-		rtf_dim(u64(id), if is_str { u64(1) } else { u64(0) }, ds[0], ds[1], ds[2])
+		rtf_dim(u64(id), if is_str { u64(1) } else { u64(0) }, 10.0, if n > 1 { 10.0 } else { -1.0 },
+			if n > 2 { 10.0 } else { -1.0 })
 	}
-	if arrs[id].dims.len != idx.len || arrs[id].is_str != is_str {
+	if arrs[id].dims.len != n || arrs[id].is_str != is_str {
 		rt_fail('Subscript out of range')
 		return 0
 	}
 	mut flat := 0
-	for i, v in idx {
-		k := int(v)
-		if k < 0 || k > arrs[id].dims[i] {
+	for d in 0 .. n {
+		v := int(if d == 0 {
+			i
+		} else if d == 1 {
+			j
+		} else {
+			k
+		})
+		max := arrs[id].dims[d]
+		if v < 0 || v > max {
 			rt_fail('Subscript out of range')
 			return 0
 		}
-		flat = flat * (arrs[id].dims[i] + 1) + k
+		flat = flat * (max + 1) + v
 	}
 	return flat
 }
 
 fn rtf_aget1(id u64, i f64) f64 {
-	return arrs[int(id)].nd[arr_index(int(id), false, [i])]
+	return arrs[int(id)].nd[arr_index(int(id), false, 1, i, 0, 0)]
 }
 
 fn rtf_aget2(id u64, i f64, j f64) f64 {
-	return arrs[int(id)].nd[arr_index(int(id), false, [i, j])]
+	return arrs[int(id)].nd[arr_index(int(id), false, 2, i, j, 0)]
 }
 
 fn rtf_aget3(id u64, i f64, j f64, k f64) f64 {
-	return arrs[int(id)].nd[arr_index(int(id), false, [i, j, k])]
+	return arrs[int(id)].nd[arr_index(int(id), false, 3, i, j, k)]
 }
 
 fn rtf_aset1(id u64, i f64, v f64) {
-	k := arr_index(int(id), false, [i])
+	k := arr_index(int(id), false, 1, i, 0, 0)
 	arrs[int(id)].nd[k] = v
 }
 
 fn rtf_aset2(id u64, i f64, j f64, v f64) {
-	k := arr_index(int(id), false, [i, j])
+	k := arr_index(int(id), false, 2, i, j, 0)
 	arrs[int(id)].nd[k] = v
 }
 
 fn rtf_aset3(id u64, i f64, j f64, k f64, v f64) {
-	x := arr_index(int(id), false, [i, j, k])
+	x := arr_index(int(id), false, 3, i, j, k)
 	arrs[int(id)].nd[x] = v
 }
 
 fn rtf_agets1(id u64, i f64) u64 {
-	return arrs[int(id)].sd[arr_index(int(id), true, [i])]
+	return arrs[int(id)].sd[arr_index(int(id), true, 1, i, 0, 0)]
 }
 
 fn rtf_agets2(id u64, i f64, j f64) u64 {
-	return arrs[int(id)].sd[arr_index(int(id), true, [i, j])]
+	return arrs[int(id)].sd[arr_index(int(id), true, 2, i, j, 0)]
 }
 
 fn rtf_agets3(id u64, i f64, j f64, k f64) u64 {
-	return arrs[int(id)].sd[arr_index(int(id), true, [i, j, k])]
+	return arrs[int(id)].sd[arr_index(int(id), true, 3, i, j, k)]
 }
 
 fn astore_str(id int, flat int, src u64) {
@@ -614,15 +617,15 @@ fn astore_str(id int, flat int, src u64) {
 }
 
 fn rtf_asets1(id u64, i f64, v u64) {
-	astore_str(int(id), arr_index(int(id), true, [i]), v)
+	astore_str(int(id), arr_index(int(id), true, 1, i, 0, 0), v)
 }
 
 fn rtf_asets2(id u64, i f64, j f64, v u64) {
-	astore_str(int(id), arr_index(int(id), true, [i, j]), v)
+	astore_str(int(id), arr_index(int(id), true, 2, i, j, 0), v)
 }
 
 fn rtf_asets3(id u64, i f64, j f64, k f64, v u64) {
-	astore_str(int(id), arr_index(int(id), true, [i, j, k]), v)
+	astore_str(int(id), arr_index(int(id), true, 3, i, j, k), v)
 }
 
 // ---- DATA / READ ----
