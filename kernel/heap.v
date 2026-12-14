@@ -12,6 +12,9 @@ mut:
 const blk_hdr = u64(32)
 
 __global heap_head &HeapBlk
+// next-fit: the search resumes here. Without it every allocation walks past all
+// the live blocks, which made compiling a few hundred BASIC lines take minutes.
+__global heap_rover &HeapBlk
 __global heap_lo u64
 __global heap_hi u64
 __global heap_in_use u64
@@ -59,6 +62,7 @@ pub fn heap_init(start u64, end u64) {
 		b.next = nil
 		b.prev = nil
 		heap_head = b
+		heap_rover = b
 	}
 	heap_in_use = 0
 	heap_ready = true
@@ -81,8 +85,20 @@ fn heap_alloc(n u64) voidptr {
 		sz = 16
 	}
 	unsafe {
-		mut b := heap_head
-		for b != nil {
+		mut b := heap_rover
+		mut wrapped := false
+		for {
+			if b == nil {
+				if wrapped {
+					break
+				}
+				wrapped = true
+				b = heap_head
+				continue
+			}
+			if wrapped && b == heap_rover {
+				break
+			}
 			if b.used == 0 && b.size >= sz {
 				if b.size >= sz + blk_hdr + 32 {
 					mut nb := &HeapBlk(u64(b) + blk_hdr + sz)
@@ -97,6 +113,7 @@ fn heap_alloc(n u64) voidptr {
 					b.size = sz
 				}
 				b.used = 1
+				heap_rover = b
 				heap_in_use += b.size + blk_hdr
 				return voidptr(u64(b) + blk_hdr)
 			}
@@ -119,6 +136,9 @@ fn heap_free(p voidptr) {
 		heap_in_use -= b.size + blk_hdr
 		// merge with next
 		if b.next != nil && b.next.used == 0 {
+			if heap_rover == b.next {
+				heap_rover = b
+			}
 			b.size += blk_hdr + b.next.size
 			b.next = b.next.next
 			if b.next != nil {
@@ -128,6 +148,9 @@ fn heap_free(p voidptr) {
 		// merge with previous
 		if b.prev != nil && b.prev.used == 0 {
 			mut pb := b.prev
+			if heap_rover == b {
+				heap_rover = pb
+			}
 			pb.size += blk_hdr + b.size
 			pb.next = b.next
 			if b.next != nil {
