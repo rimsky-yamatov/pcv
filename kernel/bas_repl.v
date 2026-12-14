@@ -207,6 +207,7 @@ pub fn basic_main() {
 		}
 		console_flush()
 		con.cur_vis = true // a program may have hidden it
+		mouse_overlay = false
 		ok = direct_line(screen_edit())
 	}
 }

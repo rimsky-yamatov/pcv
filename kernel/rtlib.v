@@ -55,6 +55,7 @@ pub fn rt_init() {
 	rt_set(rt_string, voidptr(rtf_string))
 	rt_set(rt_space, voidptr(rtf_space))
 	rt_set(rt_inkey, voidptr(rtf_inkey))
+	rt_set(rt_mouse, voidptr(rtf_mouse))
 	rt_set(rt_date, voidptr(rtf_date))
 	rt_set(rt_time, voidptr(rtf_time))
 	rt_set(rt_ucase, voidptr(rtf_ucase))

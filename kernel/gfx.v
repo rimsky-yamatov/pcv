@@ -230,8 +230,22 @@ fn pack_pixel(c u32) u32 {
 	return ((r >> (8 - fb_rs)) << fb_rp) | ((g >> (8 - fb_gs)) << fb_gp) | ((b >> (8 - fb_bs)) << fb_bp)
 }
 
+// set by MOUSE(): draw the pointer on top of every frame a program presents
+__global mouse_overlay = false
+
 // Push the dirty rectangle of the back buffer to the framebuffer.
 pub fn present() {
+	overlay := mouse_overlay && !cur_shown
+	if overlay {
+		cursor_show()
+	}
+	present_dirty()
+	if overlay {
+		cursor_hide() // stays dirty, so the next frame cleans up the old spot
+	}
+}
+
+fn present_dirty() {
 	if !gfx_ok || dirty_x1 <= dirty_x0 || dirty_y1 <= dirty_y0 {
 		return
 	}

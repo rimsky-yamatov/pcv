@@ -148,3 +148,4 @@ pub const rt_ceil = 152
 pub const rt_using_begin = 153
 pub const rt_using_end = 154
 pub const rt_divzero = 155
+pub const rt_mouse = 156
