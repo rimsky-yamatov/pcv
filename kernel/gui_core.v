@@ -262,10 +262,13 @@ pub fn open_window(kind AppKind, arg string) {
 }
 
 // ---- drawing ----
-const icon_names = ['BASIC', 'Files', 'Notepad', 'Paint', 'Calc', 'Clock', 'Terminal']
-const icon_cols = [u32(0x0000AA), 0xFFFF55, 0xFFFFFF, 0xFF5555, 0x55FF55, 0x55FFFF, 0x202020]
+const icon_names = ['BASIC', 'Files', 'Notepad', 'Paint', 'Calc', 'Clock', 'Terminal', 'Chess']
+const icon_cols = [u32(0x0000AA), 0xFFFF55, 0xFFFFFF, 0xFF5555, 0x55FF55, 0x55FFFF, 0x202020, 0xAA5500]
 
 fn icon_pos(i int) (int, int) {
+	if i == 7 {
+		return scr_w - 64, 16 // second column, on the right
+	}
 	return 16, 16 + i * 64
 }
 
@@ -322,7 +325,7 @@ fn draw_taskbar() {
 	draw_text(scr_w - 54, y + 6, ts, col_text, col_face, false)
 }
 
-const menu_items = ['Notepad', 'Files', 'Paint', 'Calculator', 'Clock', 'System Info', 'Terminal', 'BASIC console',
+const menu_items = ['Notepad', 'Files', 'Paint', 'Calculator', 'Clock', 'System Info', 'Terminal', 'Chess', 'BASIC console',
 	'Restart']
 
 fn menu_rect() (int, int, int, int) {
@@ -432,8 +435,9 @@ fn menu_click(idx int) {
 		4 { open_window(.clock, '') }
 		5 { open_window(.info, '') }
 		6 { open_window(.terminal, '') }
-		7 { gui_quit = true }
-		8 { reboot() }
+		7 { run_chess() }
+		8 { gui_quit = true }
+		9 { reboot() }
 		else {}
 	}
 }
@@ -447,6 +451,7 @@ fn icon_click(i int) {
 		4 { open_window(.calc, '') }
 		5 { open_window(.clock, '') }
 		6 { open_window(.terminal, '') }
+		7 { run_chess() }
 		else {}
 	}
 }
@@ -582,6 +587,18 @@ fn handle_key(k int) {
 	if wins.len > 0 {
 		app_key(wins.len - 1, k)
 	}
+}
+
+// The chess game is written in BASIC and takes the whole screen.
+fn run_chess() {
+	cursor_hide()
+	fill_rect(0, 0, scr_w, scr_h, 0)
+	con.clear()
+	console_flush()
+	run_file('/SAMPLES/CHESS.BAS')
+	mouse_overlay = false
+	kbd_flush()
+	gui_dirty = true
 }
 
 // Run a program full-screen (ELF image or BASIC source), then come back.
