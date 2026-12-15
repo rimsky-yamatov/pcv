@@ -34,6 +34,7 @@ __global k_alt bool
 __global k_caps bool
 __global k_ext bool
 __global key_state [128]bool // physical key down state by scancode
+__global key_state_ext [128]bool // the same for E0-prefixed keys (arrows, ...)
 
 fn kq_push(c u16) {
 	next := (kq_head + 1) % kq_size
@@ -61,7 +62,9 @@ pub fn kbd_irq() {
 	code := sc & 0x7F
 	ext := k_ext
 	k_ext = false
-	if !ext {
+	if ext {
+		key_state_ext[code] = !released
+	} else {
 		key_state[code] = !released
 	}
 	match code {

@@ -59,6 +59,7 @@ const funcs = [
 	FuncSpec{'SPACE$', rt_space, 'n', 0, .str},
 	FuncSpec{'INKEY$', rt_inkey, '', 0, .str},
 	FuncSpec{'MOUSE', rt_mouse, 'n', 0, .num},
+	FuncSpec{'KEYDOWN', rt_keydown, 'n', 0, .num},
 	FuncSpec{'DATE$', rt_date, '', 0, .str},
 	FuncSpec{'TIME$', rt_time, '', 0, .str},
 	FuncSpec{'UCASE$', rt_ucase, 's', 0, .str},

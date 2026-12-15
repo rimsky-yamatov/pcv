@@ -20,3 +20,15 @@ fn rtf_mouse(n f64) f64 {
 		}
 	}
 }
+
+// KEYDOWN(n): 1 while the key with PS/2 scancode n is held, else 0.
+// Keys behind the E0 prefix are n + 128: arrows are up 200, left 203,
+// right 205, down 208; PgUp 201, PgDn 209.
+fn rtf_keydown(n f64) f64 {
+	k := int(n)
+	if k < 0 || k > 255 {
+		return 0
+	}
+	down := if k >= 128 { key_state_ext[k - 128] } else { key_state[k] }
+	return if down { 1.0 } else { 0.0 }
+}
