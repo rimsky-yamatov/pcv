@@ -276,9 +276,13 @@ fn draw_desktop() {
 	fill_rect(0, 0, scr_w, scr_h - task_h, col_desktop)
 	for i in 0 .. icon_names.len {
 		x, y := icon_pos(i)
-		fill_rect(x + 8, y, 32, 32, icon_cols[i])
-		rect(x + 8, y, 32, 32, col_dark)
-		fill_rect(x + 12, y + 4, 24, 4, col_dark)
+		if icon_has[i] {
+			icon_draw(i, x + 8, y)
+		} else {
+			fill_rect(x + 8, y, 32, 32, icon_cols[i])
+			rect(x + 8, y, 32, 32, col_dark)
+			fill_rect(x + 12, y + 4, 24, 4, col_dark)
+		}
 		draw_text(x + 24 - text_w(icon_names[i]) / 2, y + 36, icon_names[i], col_light, col_desktop,
 			false)
 	}
@@ -628,6 +632,7 @@ pub fn gui_main() {
 		open_window(.files, '')
 	}
 	gui_dirty = true
+	icons_load()
 	prev_btn = mouse_btn
 	last_sec = -1
 	for !gui_quit {
@@ -642,6 +647,9 @@ pub fn gui_main() {
 		if mouse_moved || mouse_btn != prev_btn {
 			mouse_moved = false
 			nb := mouse_btn
+			if (nb & 2) != 0 && (prev_btn & 2) == 0 {
+				icon_ask(mouse_x, mouse_y)
+			}
 			if (nb & 1) != 0 && (prev_btn & 1) == 0 {
 				mouse_down(mouse_x, mouse_y)
 				prev_btn = nb

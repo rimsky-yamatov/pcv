@@ -131,6 +131,7 @@ fn term_exec(mut w Window, line string) (string, AppKind) {
 				'mkdir d    rmdir d    touch f  rm [-r] name',
 				'cp a b     mv a b     echo text [> file]',
 				'edit file  run file   files    free  date',
+				'icon name file.bmp | reset   (desktop picture)',
 				'clear      exit       (Tab: complete names)'] {
 				term_print(mut w, s)
 			}
@@ -265,8 +266,23 @@ fn term_exec(mut w Window, line string) (string, AppKind) {
 		'EXIT' {
 			return 'EXIT', AppKind.terminal
 		}
+		'ICON' {
+			i := if args.len > 2 { icon_index(args[1]) } else { -1 }
+			if i < 0 {
+				term_print(mut w, 'usage: icon <name> <file.bmp|reset>')
+				term_print(mut w, icon_names.join(' '))
+			} else if str_upper(args[2]) == 'RESET' {
+				icon_reset(i)
+			} else if !icon_set(i, a2) {
+				term_print(mut w, 'icon: not a usable BMP')
+			}
+		}
 		else {
-			term_print(mut w, '${args[0]}: unknown command')
+			if path := find_program(args[0]) {
+				gui_run_fullscreen(norm_path('/', path))
+			} else {
+				term_print(mut w, '${args[0]}: unknown command')
+			}
 		}
 	}
 	return '', AppKind.terminal

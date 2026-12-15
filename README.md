@@ -55,7 +55,14 @@ ISO・ディスクイメージ・永続データディスク (raw/qcow2/vhd/vmdk
 
 **テトリス**: `RUN "SAMPLES/TETRIS.BAS"` (←→ 移動, ↑ 回転, ↓ 落下, Space 一気に落とす, P 一時停止, Q 終了)
 
-**チェス** (BASIC 製, マウス操作): `RUN "SAMPLES/CHESS.BAS"` またはデスクトップの Chess アイコン。CPU 対戦(先手/後手)と 2 人対戦。
+**名前だけで起動**: コンソールやターミナルで `CHESS` `SNAKE` `TETRIS` のように入力できます
+(現在のフォルダか `/SAMPLES` の .BAS/.ELF。`RUN "ファイル"` と同じく、メモリ上のプログラムは置き換わります)。
+
+**アイコン画像**: デスクトップのアイコンを右クリックして BMP のパスを入力します(空欄で既定に戻る)。
+ターミナルでは `icon chess /home/my.bmp` / `icon chess reset`。どの大きさの 24/32bit BMP でも 32x32 に縮小し、
+マゼンタ (FF00FF) は透明になります。Paint で描いて Save した画像も使えます。
+
+**チェス** (BASIC 製, マウス操作): `CHESS` またはデスクトップの Chess アイコン。CPU 対戦(先手/後手)と 2 人対戦。
 **スネーク**: `RUN "SAMPLES/SNAKE.BAS"` (矢印で移動, R 再開, Q 終了)
 
 BASIC には `MOUSE(n)` があります (0: X, 1: Y, 2: 押下中のボタン, 3: 前回から押されたボタン)。

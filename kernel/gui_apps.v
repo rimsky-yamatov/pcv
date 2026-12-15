@@ -1016,11 +1016,25 @@ fn app_mouse_up(i int, px int, py int) {
 fn dialog_accept() {
 	dlg.active = false
 	gui_dirty = true
+	text := dlg.text
+	if dlg.purpose == 6 {
+		if text == '' {
+			icon_reset(dlg.win)
+		} else if !icon_set(dlg.win, norm_path('/', text)) {
+			dlg = Dialog{
+				active: true
+				prompt: 'Not a usable BMP. Try again:'
+				text: text
+				purpose: 6
+				win: dlg.win
+			}
+		}
+		return
+	}
 	if wins.len == 0 {
 		return
 	}
 	mut w := unsafe { &wins[wins.len - 1] }
-	text := dlg.text
 	if text.len == 0 {
 		return
 	}
