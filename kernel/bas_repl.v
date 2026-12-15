@@ -178,6 +178,11 @@ fn run_command(t string) {
 		run_file(t)
 		return
 	}
+	// "CHESS" alone starts CHESS.BAS from here or from /SAMPLES
+	if path := find_program(t) {
+		run_file(path)
+		return
+	}
 	img := compile_direct(t) or {
 		kprint('${err.msg()}\n')
 		return
