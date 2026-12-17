@@ -409,6 +409,59 @@ static int cmd_suite(const char *boot, const char *dir)
     return failed ? 1 : 0;
 }
 
+/* Start every sample program by name and make sure none reports an error
+ * while compiling or in its first seconds. */
+static int run_sample(const char *boot, const char *name, int slot)
+{
+    /* every VM gets its own copy of the disk: they write to it and run in parallel */
+    char img[300];
+    snprintf(img, sizeof img, "/tmp/qtest_%d_%d.img", getpid(), slot);
+    run_cmd("cp '%s' '%s'", boot, img);
+    struct vm vm;
+    vm_start(&vm, img, NULL);
+    int bad = !wait_serial_end(&vm, "Ok\n", 40.0);
+    type_text(&vm, name, 1);
+    msleep(3500);
+    char *got = serial_text(&vm);
+    vm_stop(&vm);
+    char *e = strstr(got, "rror");
+    char *e2 = strstr(got, "ut of range");
+    /* "Syntax error", "Subscript out of range", ... end up on the serial line too */
+    bad += (e != NULL) + (e2 != NULL);
+    report(!bad, name, bad ? got : NULL);
+    free(got);
+    unlink(vm.serial);
+    unlink(img);
+    return bad ? 1 : 0;
+}
+
+static int cmd_samples(const char *boot, int argc, char **argv)
+{
+    int running = 0, failed = 0;
+    for (int i = 0; i < argc; i++) {
+        if (running == MAX_JOBS) {
+            int st;
+            wait(&st);
+            running--;
+            if (!WIFEXITED(st) || WEXITSTATUS(st) != 0)
+                failed++;
+        }
+        pid_t pid = fork();
+        if (pid == 0)
+            _exit(run_sample(boot, argv[i], i));
+        running++;
+    }
+    while (running > 0) {
+        int st;
+        wait(&st);
+        running--;
+        if (!WIFEXITED(st) || WEXITSTATUS(st) != 0)
+            failed++;
+    }
+    printf("\n%d samples, %d failed\n", argc, failed);
+    return failed ? 1 : 0;
+}
+
 static int cmd_shot(int argc, char **argv)
 {
     struct vm vm;
@@ -572,6 +625,8 @@ int main(int argc, char **argv)
         return cmd_record(argv[2], argv[3], argv[4]);
     if (argc >= 5 && strcmp(argv[1], "shot") == 0)
         return cmd_shot(argc, argv);
+    if (argc >= 4 && strcmp(argv[1], "samples") == 0)
+        return cmd_samples(argv[2], argc - 3, argv + 3);
     if (argc >= 3 && strcmp(argv[1], "edit") == 0)
         return cmd_edit(argv[2]);
     if (argc >= 3 && strcmp(argv[1], "gui") == 0)

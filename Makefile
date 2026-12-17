@@ -14,6 +14,8 @@ QEMU     ?= qemu-system-x86_64
 DATA_MIB ?= 64
 
 BUILD    := build
+# interactive samples that must at least start without an error
+SAMPLE_PROGS := CUBE TICTAC LIFE MANDEL STARS PONG BREAKOUT MAZE SORT SPIRO TETRIS SNAKE FLIGHT CHESS
 # Always target baseline x86-64. Some distro compilers default to x86-64-v3 and
 # would emit AVX: the kernel then dies with #UD before the IDT is set up.
 ARCH     := -march=x86-64 -mtune=generic
@@ -100,6 +102,7 @@ test: $(BUILD)/pcv.img $(BUILD)/pcv.iso $(TOOLS)
 	$(BUILD)/tools/mkimage data $(BUILD)/test-data.img 32
 	$(BUILD)/tools/qtest suite $(BUILD)/pcv.img tests/bas
 	$(BUILD)/tools/qtest edit $(BUILD)/pcv.img
+	$(BUILD)/tools/qtest samples $(BUILD)/pcv.img $(SAMPLE_PROGS)
 	$(BUILD)/tools/qtest gui $(BUILD)/pcv.img
 	$(BUILD)/tools/qtest persist $(BUILD)/pcv.img $(BUILD)/test-data.img
 	$(BUILD)/tools/mkimage data $(BUILD)/test-data.img 32
