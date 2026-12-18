@@ -245,7 +245,7 @@ fn term_exec(mut w Window, line string) (string, AppKind) {
 		}
 		'RUN' {
 			if fs_exists(a1) && (has_ext(a1, '.BAS') || has_ext(a1, '.ELF')) {
-				old := fs_cwd_path
+				old := fs_cwd()
 				fs_chdir(w.path)
 				gui_run_fullscreen(a1)
 				fs_chdir(old)

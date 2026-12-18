@@ -86,16 +86,7 @@ __global drag_dy int
 __global prev_btn int
 __global last_icon_click u32
 __global last_icon int = -1
-__global cur_saved [256]u32
-__global cur_sx int
-__global cur_sy int
-__global cur_shown bool
 __global last_sec int = -1
-
-const cursor_shape = ['X           ', 'XX          ', 'X.X         ', 'X..X        ',
-	'X...X       ', 'X....X      ', 'X.....X     ', 'X......X    ', 'X.......X   ',
-	'X........X  ', 'X.....XXXXX ', 'X..X..X     ', 'X.X X..X    ', 'XX  X..X    ',
-	'X    X..X   ', '     X..X   ', '      XX    ']
 
 // ---- widgets ----
 pub fn bevel(x int, y int, w int, h int, raised bool) {
@@ -178,7 +169,7 @@ fn close_window(i int) {
 		return
 	}
 	if wins[i].kind == .paint && wins[i].canvas != unsafe { nil } {
-		heap_free(voidptr(wins[i].canvas))
+		free(voidptr(wins[i].canvas))
 	}
 	wins.delete(i)
 	dlg.active = false
@@ -372,44 +363,7 @@ fn redraw_all() {
 		draw_menu()
 	}
 	draw_dialog()
-	cur_shown = false
-}
-
-// ---- mouse cursor with save-under ----
-fn cursor_hide() {
-	if !cur_shown {
-		return
-	}
-	for r in 0 .. 17 {
-		for c in 0 .. 12 {
-			put_pixel(cur_sx + c, cur_sy + r, cur_saved[r * 12 + c])
-		}
-	}
-	mark_dirty(cur_sx, cur_sy, cur_sx + 12, cur_sy + 17)
-	cur_shown = false
-}
-
-fn cursor_show() {
-	cur_sx = mouse_x
-	cur_sy = mouse_y
-	for r in 0 .. 17 {
-		for c in 0 .. 12 {
-			cur_saved[r * 12 + c] = get_pixel(cur_sx + c, cur_sy + r)
-		}
-	}
-	for r in 0 .. 17 {
-		row := cursor_shape[r]
-		for c in 0 .. 12 {
-			ch := row[c]
-			if ch == `X` {
-				put_pixel(cur_sx + c, cur_sy + r, 0x000000)
-			} else if ch == `.` {
-				put_pixel(cur_sx + c, cur_sy + r, 0xFFFFFF)
-			}
-		}
-	}
-	mark_dirty(cur_sx, cur_sy, cur_sx + 12, cur_sy + 17)
-	cur_shown = true
+	cursor_forget()
 }
 
 // ---- hit testing & events ----
@@ -521,12 +475,12 @@ fn mouse_down(px int, py int) {
 	for k in 0 .. icon_names.len {
 		x, y := icon_pos(k)
 		if in_rect(px, py, x, y, 48, 52) {
-			if last_icon == k && tick_count - last_icon_click < 50 {
+			if last_icon == k && ticks() - last_icon_click < 50 {
 				icon_click(k)
 				last_icon = -1
 			} else {
 				last_icon = k
-				last_icon_click = tick_count
+				last_icon_click = ticks()
 			}
 			return
 		}
@@ -595,35 +549,23 @@ fn handle_key(k int) {
 
 // The chess game is written in BASIC and takes the whole screen.
 fn run_chess() {
-	cursor_hide()
-	fill_rect(0, 0, scr_w, scr_h, 0)
-	con.clear()
-	console_flush()
-	run_file('/SAMPLES/CHESS.BAS')
-	mouse_overlay = false
-	kbd_flush()
-	gui_dirty = true
+	run_program('/SAMPLES/CHESS.BAS', false)
 }
 
 // Run a program full-screen (ELF image or BASIC source), then come back.
 pub fn gui_run_fullscreen(name string) {
-	cursor_hide()
-	fill_rect(0, 0, scr_w, scr_h, 0)
-	con.clear()
-	console_flush()
-	run_file(name)
-	kprint('\n[Press any key to return to the desktop]')
-	console_flush()
-	kbd_flush()
-	kbd_wait()
-	kbd_flush()
+	run_program(name, true)
+}
+
+fn run_program(name string, wait bool) {
+	cursor_forget()
+	C.svc_run(name.str, name.len, if wait { 1 } else { 0 })
+	prev_btn = mouse_btn
 	gui_dirty = true
 }
 
 pub fn gui_main() {
-	if !gfx_ok {
-		return
-	}
+	poll_mouse()
 	gui_quit = false
 	menu_open = false
 	dlg.active = false
@@ -636,6 +578,7 @@ pub fn gui_main() {
 	prev_btn = mouse_btn
 	last_sec = -1
 	for !gui_quit {
+		poll_mouse()
 		// keyboard
 		for kbd_pending() {
 			k := kbd_getc()
@@ -681,9 +624,4 @@ pub fn gui_main() {
 		hlt()
 	}
 	cursor_hide()
-	// back to the text console
-	con.cx = 0
-	con.cy = 0
-	con.clear()
-	console_flush()
 }

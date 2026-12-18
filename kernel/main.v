@@ -19,6 +19,7 @@ fn main() {
 	heap_init(hstart, u64(hend))
 	rt_init()
 	rt_runtime_init()
+	svc_init()
 	serial_puts('heap region base=${r.base:08x} len=${r.len:08x}\n')
 	if !gfx_init() {
 		serial_puts('no graphics mode\n')

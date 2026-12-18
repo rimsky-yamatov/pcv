@@ -31,7 +31,8 @@ PC-98 風の 64bit OS。カーネルは **V 言語**、BASIC は **x86-64 機械
 テストランナーも補助ツール (`tools/mkimage.c`, `tools/ppm2png.c`, `tests/qtest.c`) もすべて C で、Python 等は不要です。
 
 - `qtest suite`: `tests/bas/*.bas` を AUTOEXEC として起動し、シリアル出力を `*.out` と比較
-- `qtest gui`: GUI を起動し、QEMU モニタでマウス/キーを送って画素値を検証
+- `qtest samples`: すべてのサンプルを名前で起動し、エラーが出ないか確認
+- `qtest gui`: GUI (`/SYSTEM/GUI.ELF`) を起動し、QEMU モニタでマウス/キーを送って画素値を検証
 - `qtest persist`: データディスク接続で書き込み → 再起動 → 読み戻し (起動ディスク/ISO の両方)
 - `qtest record`: 新しいテストの期待値を記録 (出力は必ず目で確認してからコミットすること)
 - `qtest shot`: 画面を PPM で保存 (`build/tools/ppm2png` で PNG に変換)
@@ -141,13 +142,30 @@ Files (開く/フォルダ・ファイル作成/コピー/切り取り/貼り付
 Terminal (`help` でコマンド一覧: ls cd pwd cat mkdir rmdir touch rm cp mv echo edit run など、Tab 補完)、Paint (BMP 保存/読み込み)、Calculator、Clock、System Info。
 `BASIC` アイコン / メニューで BASIC コンソールに戻ります。
 
+デスクトップはカーネルの一部ではなく、**独立した ELF (`/SYSTEM/GUI.ELF`, ソースは `gui/`)** です。`GUI` コマンドで
+カーネルがそれを 0xA00000 以降に読み込んで実行し、終了するとコンソールに戻ります。デスクトップからプログラム
+(BASIC / ELF) を起動するときは、カーネルがそのプログラムをユーザ領域 (0x400000-0xA00000) に読み込んで実行し、戻ってきます
+(`kelf_run` は入れ子にできます)。
+
+### カーネルサービス (デスクトップとの境界)
+
+デスクトップがカーネルとやりとりするのは、固定アドレス 0x2F8000 の**関数ポインタ表**だけです。引数と戻り値は整数とポインタだけで
+(文字列は ポインタ+長さ)、ABI は C そのものです。定義は `kernel/svc.v` で、描画、マウス/キーボード、ファイル、時計、プログラム起動、
+メモリ確保などを提供します。呼び出し側のスタブ (`svc_<名前>`) は `kernel/svc.v` の `//svc 名前` の並びから Makefile が
+`build/svc.inc` として自動生成するので、表とスタブの順序はずれません。**新しいサービスは `svc_init` の末尾に追加**します
+(デスクトップは起動時に、カーネルのサービス数が自分の想定以上かを確認します)。
+
 ## 構成
 
     boot/    mbr.asm stage2.asm (A20, E820, VBE 640x480, long mode, BIOS thunk)
     kernel/  entry/cpu/isr/libc/x87/elfrun .asm と *.v
              gfx console kbd mouse disk fat* fsapi elf  : OS 本体
              bas_*.v x64asm.v rtlib.v                   : BASIC コンパイラとランタイム
-             gui_core.v gui_apps.v                      : デスクトップ
+             svc.v cursor.v                              : デスクトップ向けサービス表、マウスカーソル描画
+    gui/     デスクトップ (V 製の独立 ELF: build/gui.elf → /SYSTEM/GUI.ELF)
+             svc.v      : カーネルサービスの薄いラッパー (これ以外にカーネルのコードは使わない)
+             gui_*.v icons.v fsutil.v : ウィンドウ、アプリ、アイコン、ファイル操作
+             entry.asm libc.asm gui.ld : 入口とスタブ、確保/終了のフック、リンカスクリプト
     tools/   mkimage.c ppm2png.c ci-setup.sh run-qemu.sh/.bat   (ホスト用ツール、すべて C かシェル)
     tests/   qtest.c (C 製テストランナー)  bas/*.bas + *.out (期待出力)  hello.asm (手書き ELF)
     .github/ workflows/ci.yml release.yml

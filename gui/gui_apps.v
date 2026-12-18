@@ -481,11 +481,11 @@ fn files_click(mut w Window, px int, py int) {
 	if in_rect(px, py, cx + 2, ly, content_w(w) - 4, rows * 16 + 4) {
 		i := w.scroll + (py - ly - 2) / 16
 		if i >= 0 && i < w.ents.len {
-			if i == w.sel && tick_count - w.last_click < 50 {
+			if i == w.sel && ticks() - w.last_click < 50 {
 				files_open(mut w, i)
 			} else {
 				w.sel = i
-				w.last_click = tick_count
+				w.last_click = ticks()
 			}
 		}
 	}
@@ -550,7 +550,7 @@ const tool_names = ['Pen', 'Erase', 'Line', 'Rect', 'Fill R', 'Circle', 'Bucket'
 fn paint_init(mut w Window) {
 	w.cw = canvas_w
 	w.ch = canvas_h
-	w.canvas = unsafe { &u32(heap_alloc(u64(canvas_w * canvas_h * 4))) }
+	w.canvas = unsafe { &u32(malloc(canvas_w * canvas_h * 4)) }
 	w.color = 0x000000
 	w.tool = 0
 	paint_clear(mut w)
@@ -946,7 +946,7 @@ fn info_draw(w &Window) {
 	lines << ''
 	lines << 'RAM heap : ${heap_total() / 1024 / 1024} MiB (${heap_used() / 1024} KiB used)'
 	lines << 'Disk free: ${fat_free_bytes() / 1024} KiB of ${fat_total_bytes() / 1024} KiB'
-	lines << 'Screen   : ${scr_w}x${scr_h}x${bi.fb_bpp}'
+	lines << 'Screen   : ${scr_w}x${scr_h}x32'
 	lines << 'Uptime   : ${uptime_ms() / 1000} s'
 	for i, l in lines {
 		label(cx, cy + i * 18, clip_text(l, (content_w(w) - 20) / 8))

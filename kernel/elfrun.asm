@@ -11,12 +11,16 @@ kelf_run:
     push r13
     push r14
     push r15
+    push qword [rel elf_rsp]       ; the caller's frame: a program may run programs
+    push rax                       ; (padding: keeps the program's entry 16-byte aligned for SSE)
     mov [rel elf_rsp], rsp
     sub rsp, 8
     call rdi
     xor eax, eax
 .out:
     mov rsp, [rel elf_rsp]
+    add rsp, 8
+    pop qword [rel elf_rsp]
     pop r15
     pop r14
     pop r13

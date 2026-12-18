@@ -186,21 +186,3 @@ fn icon_ask(px int, py int) {
 	}
 }
 
-// Name typed at the prompt that is not a statement: find a program to run.
-fn find_program(word string) ?string {
-	name := str_upper(word)
-	if name.len < 1 || name.len > 8 || name[0] < `A` || name[0] > `Z` || is_keyword(name) {
-		return none
-	}
-	for c in name {
-		if !((c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) || c == `_`) {
-			return none
-		}
-	}
-	for path in ['${name}.ELF', '${name}.BAS', '/SAMPLES/${name}.BAS', '/SAMPLES/${name}.ELF'] {
-		if fs_exists(path) {
-			return path
-		}
-	}
-	return none
-}

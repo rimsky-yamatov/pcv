@@ -29,6 +29,7 @@ CFLAGS   := -m64 $(ARCH) -mcmodel=small -ffreestanding -fno-pic -fno-pie -mno-re
 VFLAGS   := -gc none -enable-globals -d no_backtrace -d no_segfault_handler -b c
 
 VSRC     := $(wildcard kernel/*.v) kernel/version_gen.v
+GUISRC   := $(wildcard gui/*.v)
 ASMSRC   := $(wildcard kernel/*.asm)
 ASMOBJ   := $(patsubst kernel/%.asm,$(BUILD)/%.o,$(ASMSRC))
 TOOLS    := $(BUILD)/tools/mkimage $(BUILD)/tools/ppm2png $(BUILD)/tools/qtest
@@ -66,6 +67,34 @@ $(BUILD)/kernel.elf: $(ASMOBJ) $(BUILD)/kernel_v.o kernel/kernel.ld
 $(BUILD)/kernel.bin: $(BUILD)/kernel.elf
 	$(OBJCOPY) -O binary $< $@
 
+# ---- the desktop: /SYSTEM/GUI.ELF, a separate program that only uses the
+# kernel's service table (kernel/svc.v). Its call stubs are generated from the
+# "//svc name" markers of that file, in order.
+$(BUILD)/svc.inc: kernel/svc.v | $(BUILD)
+	sed -n 's|.*//svc \([a-z_0-9]*\)$$|\1|p' $< | awk '{ printf "SVC %s, %d\n", $$1, NR-1 } END { printf "%%define SVC_COUNT %d\n", NR }' > $@
+
+$(BUILD)/gui_entry.o: gui/entry.asm $(BUILD)/svc.inc | $(BUILD)
+	$(NASM) -f elf64 -i $(BUILD)/ $< -o $@
+
+$(BUILD)/gui_libc.o: gui/libc.asm | $(BUILD)
+	$(NASM) -f elf64 $< -o $@
+
+$(BUILD)/gui_v.c: $(GUISRC) | $(BUILD)
+	$(V) $(VFLAGS) -o $@ gui
+
+$(BUILD)/gui_v.o: $(BUILD)/gui_v.c kernel/ksupport.h Makefile
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# memory/string routines and the x87 maths are shared with the kernel
+$(BUILD)/gui.elf: $(BUILD)/gui_entry.o $(BUILD)/gui_libc.o $(BUILD)/gui_v.o $(BUILD)/libc.o $(BUILD)/x87.o gui/gui.ld
+	$(LD) -m elf_x86_64 -z max-page-size=0x1000 -z noexecstack -T gui/gui.ld -nostdlib -o $@ $(BUILD)/gui_entry.o $(BUILD)/gui_v.o $(BUILD)/gui_libc.o $(BUILD)/libc.o $(BUILD)/x87.o $(LIBGCC)
+
+# the disk's file tree: rootfs/ plus the system programs
+$(BUILD)/rootfs.stamp: $(BUILD)/gui.elf $(shell find rootfs -type f)
+	rm -rf $(BUILD)/rootfs && cp -r rootfs $(BUILD)/rootfs
+	mkdir -p $(BUILD)/rootfs/SYSTEM && cp $(BUILD)/gui.elf $(BUILD)/rootfs/SYSTEM/GUI.ELF
+	touch $@
+
 # ---- host tools (plain C, no scripting languages) ----
 $(BUILD)/tools/mkimage: tools/mkimage.c | $(BUILD)
 	$(HOSTCC) $(ARCH) -O2 -Wall -Wextra -o $@ $<
@@ -75,8 +104,8 @@ $(BUILD)/tools/qtest: tests/qtest.c | $(BUILD)
 	$(HOSTCC) $(ARCH) -O2 -Wall -Wextra -o $@ $<
 tools: $(TOOLS)
 
-$(BUILD)/pcv.img: $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin $(BUILD)/tools/mkimage $(shell find rootfs -type f)
-	$(BUILD)/tools/mkimage boot $@ $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin rootfs
+$(BUILD)/pcv.img: $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin $(BUILD)/tools/mkimage $(BUILD)/rootfs.stamp
+	$(BUILD)/tools/mkimage boot $@ $(BUILD)/mbr.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin $(BUILD)/rootfs
 
 # El Torito, hard-disk emulation: the BIOS exposes the embedded image as the
 # boot disk (drive 80h), so the same MBR/stage2/kernel path is used. A CD is

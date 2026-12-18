@@ -19,8 +19,14 @@ fn le64(b []u8, off int) u64 {
 	return le32(b, off) | le32(b, off + 4) << 32
 }
 
-// Validate and load an ELF64 image. Returns the entry point address.
+// Load an ELF64 image into the user program space.
 pub fn elf_load(img []u8) !u64 {
+	return elf_load_in(img, prog_base, gui_base)
+}
+
+// Validate and load an ELF64 image whose segments must lie in [lo, hi).
+// Returns the entry point address.
+pub fn elf_load_in(img []u8, lo u64, hi u64) !u64 {
 	if img.len < 64 {
 		return error('Not an ELF file')
 	}
@@ -53,7 +59,7 @@ pub fn elf_load(img []u8) !u64 {
 		vaddr := le64(img, ph + 16)
 		filesz := int(le64(img, ph + 32))
 		memsz := le64(img, ph + 40)
-		if vaddr < prog_base || vaddr + memsz > prog_end {
+		if vaddr < lo || vaddr + memsz > hi {
 			return error('Segment outside program space')
 		}
 		if off < 0 || off + filesz > img.len || u64(filesz) > memsz {
@@ -72,7 +78,7 @@ pub fn elf_load(img []u8) !u64 {
 	if loaded == 0 {
 		return error('No loadable segments')
 	}
-	if entry < prog_base || entry >= prog_end {
+	if entry < lo || entry >= hi {
 		return error('Entry point outside program space')
 	}
 	return entry
@@ -81,6 +87,13 @@ pub fn elf_load(img []u8) !u64 {
 // Load and run an ELF image. Returns the program's exit code.
 pub fn elf_exec(img []u8) !int {
 	entry := elf_load(img)!
+	return C.kelf_run(entry)
+}
+
+// Load and run a system ELF in the region above the user programs. It may run
+// programs of its own (kelf_run nests), which is how the desktop works.
+pub fn elf_exec_system(img []u8) !int {
+	entry := elf_load_in(img, gui_base, prog_end)!
 	return C.kelf_run(entry)
 }
 

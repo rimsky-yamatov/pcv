@@ -8,7 +8,8 @@
 //   0x000302000  BASIC variable slots (8 bytes each)
 //   0x000380000  BASIC value stack
 //   0x000390000  BASIC GOSUB stack
-//   0x000400000  program space: ELF images are loaded here (12 MiB)
+//   0x000400000  program space: user ELF images are loaded here (to 0xA00000)
+//   0x000A00000  the desktop, /SYSTEM/GUI.ELF (to 0x1000000)
 //   0x001000000  kernel heap (to the end of RAM)
 
 pub const rt_table_addr = u64(0x300000)
@@ -18,6 +19,7 @@ pub const var_area_end = u64(0x380000)
 pub const vstack_addr = u64(0x380000)
 pub const gstack_addr = u64(0x390000)
 pub const prog_base = u64(0x400000)
+pub const gui_base = u64(0xA00000) // the desktop (a system ELF) lives above the user programs
 pub const prog_end = u64(0x1000000)
 pub const heap_base = u64(0x1000000)
 
